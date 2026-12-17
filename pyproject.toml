@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "opencv-contrib-python-headless>=5.1.0.95",
 ]
 
@@ -23,7 +24,21 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+export = [
+    "onnx>=1.23.2",
+    "onnxscript>=0.7.2",
+    "torch>=2.16.0",
+]
 
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
+
+# Model export (laptop only, not installed by default): CPU-only PyTorch.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", group = "export" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

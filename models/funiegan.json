@@ -1,0 +1,28 @@
+{
+ "name": "funiegan",
+ "paper": "Islam, Xia & Sattar, Fast Underwater Image Enhancement for Improved Visual Perception, IEEE RA-L 5(2):3227-3234, 2020, doi:10.1109/LRA.2020.2974710",
+ "source": "https://github.com/xahidbuffon/FUnIE-GAN @ 8f934c834c94e007b00866186b9ee624dc2b7b69, PyTorch/models/funie_generator.pth (MIT)",
+ "weights_sha256": "e4fcb50e03868f1683c244b1c125def30df335ec43d9bb001b8700c03b8f2bd6",
+ "color": "rgb",
+ "input_range": [
+  -1.0,
+  1.0
+ ],
+ "output_range": [
+  -1.0,
+  1.0
+ ],
+ "multiple": 32,
+ "native_size": [
+  256,
+  256
+ ],
+ "opset": 17,
+ "torch": "2.16.0+cpu",
+ "max_abs_diff_vs_torch": {
+  "256x256": 1.0609626770019531e-05,
+  "1280x736": 1.2431293725967407e-05
+ },
+ "onnx_sha256": "27d76e5988048495196398f167e590ab445c8d42e6181e902a8f93a231f229f7",
+ "onnx_file": "funiegan.onnx"
+}

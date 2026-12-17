@@ -35,6 +35,31 @@ The other files in `OUT/`:
   correction, the region eeye itself runs.
 - `eeye-still` starts each frame afresh, which is the correction without its temporal filter.
 
+## Learned models
+
+Models are exported to ONNX on the laptop and run with ONNX Runtime on the Pi's CPU:
+
+```sh
+uv run --group export python -m uee_bench.export.funiegan \
+    --weights ~/data/models/funiegan/funie_generator.pth --out models/
+uv run uee-bench time ... --method funiegan --method funiegan@256
+```
+
+- **Export:** the `export` group installs CPU-only PyTorch. Checkpoints load with `weights_only=True`. The exporter
+  checks the ONNX output against PyTorch and writes a `.json` sidecar next to the `.onnx`. The sidecar records the
+  source, the weights and ONNX hashes, the input and output ranges, and the size multiple. Sidecars are committed;
+  `.onnx` files are not.
+- **Method names:**
+  - `NAME` runs at the frame's own size (1280×720), padded by reflection to the model's multiple, with the padding
+    split between opposite sides;
+  - `NAME@N` resizes to N×N and back, as the authors run most of these models.
+- **Timing:** pre- and post-processing count as part of the method. Intra-op thread spinning is off, so idle
+  threads don't count as CPU cost.
+
+| Model | Source | Check |
+|---|---|---|
+| `funiegan` | FUnIE-GAN generator (Islam et al., IEEE RA-L 2020), re-implemented, weights from github.com/xahidbuffon/FUnIE-GAN @ 8f934c8 (MIT) | ONNX vs PyTorch, max abs diff 1.2e-5 |
+
 `native/vendor/electric-eye/` holds eeye's correction, copied unchanged from electric-eye (see `PROVENANCE.md`
 there). `ee_vis` output was checked byte-identical to electric-eye's own `bench/ee_run`: video and still modes, 1 and
 4 threads, 320×240 and 322×182.

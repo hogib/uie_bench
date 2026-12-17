@@ -66,8 +66,28 @@ NATIVE = ("eeye", "eeye-still")
 ALL = tuple(FACTORIES) + NATIVE
 
 
-def make(name: str) -> Method:
-    try:
+def make(name: str, threads: int = 1) -> Method:
+    """A classical method by name, or a learned one (an exported model in models/, see uee_bench.learned)."""
+    if name in FACTORIES:
         return FACTORIES[name]()
-    except KeyError:
-        raise ValueError(f"unknown Python method {name!r}; known: {', '.join(FACTORIES)}") from None
+    if name in NATIVE:
+        raise ValueError(f"{name} runs natively (uee_bench.eeye), not as a Python method")
+    from . import learned
+
+    try:
+        return learned.make(name, threads)
+    except ValueError as e:
+        raise ValueError(f"unknown method {name!r}: not classical ({', '.join(FACTORIES)}) and {e}") from None
+
+
+def check(name: str) -> str:
+    """argparse type: the name, if it is classical, native, or an exported model."""
+    if name in ALL:
+        return name
+    from . import learned
+
+    model, _ = learned.parse(name)
+    if model not in learned.available():
+        raise ValueError(f"{name!r}: not one of {', '.join(ALL)}, and no exported model {model!r} in "
+                         f"{learned.MODELS} (have: {', '.join(learned.available()) or 'none'})")
+    return name

@@ -40,7 +40,10 @@ def _status(sampler: thermal.Sampler) -> str:
     parts = []
     if s.temp_c is not None:
         parts.append(f"{s.temp_c:.1f} C")
-    if s.mhz is not None:
+    actual = next((x.arm_mhz for x in reversed(sampler.samples[-10:]) if x.arm_mhz is not None), None)
+    if actual is not None:
+        parts.append(f"{actual:.0f} MHz actual")
+    elif s.mhz is not None:
         parts.append(f"{s.mhz:.0f} MHz")
     if s.throttled:
         parts.append(f"throttled={hex(s.throttled)}")
@@ -88,7 +91,7 @@ def cmd_time(a: argparse.Namespace) -> int:
             thermal.wait_cool(a.cooldown_temp, a.cooldown_max, log)
         tmp = out / f"{name}.tmp"
         tmp.mkdir()
-        sampler = thermal.Sampler(tmp / "thermal.csv", a.thermal_interval).start()
+        sampler = thermal.Sampler(tmp / "thermal.csv", a.thermal_interval, a.vc_interval).start()
         log(f"{name}: start, {a.threads} threads, warmup {a.warmup}, "
             + (f"{a.seconds} s" if a.seconds else f"{a.frames or len(frames)} frames"))
         t0 = time.monotonic()
@@ -101,7 +104,7 @@ def cmd_time(a: argparse.Namespace) -> int:
                                      warmup=a.warmup, iterations=a.frames, seconds=a.seconds, fps=a.fps,
                                      csv=tmp / "per_frame.csv", log=log)
             else:
-                fn = methods.make(name)
+                fn = methods.make(name, a.threads)
                 run = run_timed(fn, frames, warmup=a.warmup, iterations=a.frames, seconds=a.seconds, log=log,
                                 label=name, log_every=a.log_every, status=lambda: _status(sampler))
                 run.write_csv(tmp / "per_frame.csv")
@@ -136,8 +139,10 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("time", help="time enhancers on frames held in memory")
     t.add_argument("--input", required=True, help="a folder of images or a video file")
     t.add_argument("--out", required=True, help="a new or empty directory for the results")
-    t.add_argument("--method", action="append", required=True, choices=methods.ALL,
-                   help="repeat for several; they run in the order given")
+    t.add_argument("--method", action="append", required=True, type=methods.check,
+                   help="repeat for several; they run in the order given. Classical: "
+                        + ", ".join(methods.ALL) + ". Learned: an exported model in models/ as NAME (frame "
+                        "resolution, padded) or NAME@N (resized to NxN and back)")
     t.add_argument("--size", default="1280x720", help="WxH, both even (default 1280x720)")
     t.add_argument("--threads", type=int, default=4)
     t.add_argument("--warmup", type=int, default=20)
@@ -147,7 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--max-input-frames", type=int, default=60, help="frames loaded into memory (default 60)")
     t.add_argument("--fps", type=float, default=30, help="capture rate the frames stand for (eeye's smoothing)")
     t.add_argument("--log-every", type=int, default=100)
-    t.add_argument("--thermal-interval", type=float, default=1.0)
+    t.add_argument("--thermal-interval", type=float, default=1.0, help="thermal sampling period (s)")
+    t.add_argument("--vc-interval", type=float, default=5.0,
+                   help="how often to ask the Pi firmware (vcgencmd) for its actual clock and throttle flags "
+                        "(s, 0: never)")
     t.add_argument("--cooldown-temp", type=float, help="before each method, wait until the SoC is this cool (C)")
     t.add_argument("--cooldown-max", type=float, default=300, help="longest cooldown wait (s, default 300)")
     t.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")

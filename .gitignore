@@ -14,3 +14,6 @@ native/build/
 
 # Benchmark results (kept outside the repository, or copied in deliberately)
 runs/
+
+# Exported ONNX models are rebuilt with uee_bench.export; their .json sidecars (with hashes) are committed
+models/*.onnx
