@@ -16,7 +16,9 @@ uv run uie-bench time ... --method clahe --seconds 600   # sustained throughput,
 ```
 
 `FRAMES` is a folder of images or a video. At most `--max-input-frames` (default 60) are decoded, resized and held in
-memory. Methods cycle through them, so file I/O is never timed.
+memory. Methods cycle through them, so file I/O is never timed. Warm-up lasts at least `--warmup` calls (default 20)
+and at least `--warmup-min-s` seconds (default 2). On the Pi 4 a 1-call warm-up starts timing at 600 MHz; a 2 s floor
+starts it at 1800 MHz, because the `ondemand` governor needs that long to ramp up.
 
 For every method, `OUT/<method>/` holds:
 - `summary.json`: median, p95 and p99 ms; frames per second; CPU-seconds per frame; a thermal summary;

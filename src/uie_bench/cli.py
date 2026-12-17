@@ -93,7 +93,7 @@ def cmd_time(a: argparse.Namespace) -> int:
         tmp = out / f"{name}.tmp"
         tmp.mkdir()
         sampler = thermal.Sampler(tmp / "thermal.csv", a.thermal_interval, a.vc_interval).start()
-        log(f"{name}: start, {a.threads} threads, warmup {a.warmup}, "
+        log(f"{name}: start, {a.threads} threads, warmup {a.warmup} calls and {a.warmup_min_s} s, "
             + (f"{a.seconds} s" if a.seconds else f"{a.frames or len(frames)} frames"))
         t0 = time.monotonic()
         try:
@@ -102,17 +102,19 @@ def cmd_time(a: argparse.Namespace) -> int:
                     yuv = out / "_frames.yuv"
                     write_yuv(frames, yuv)
                 summary = run_ee_vis(ee_vis, yuv, size, still=name == "eeye-still", threads=a.threads,
-                                     warmup=a.warmup, iterations=a.frames, seconds=a.seconds, fps=a.fps,
+                                     warmup=a.warmup, warmup_min_s=a.warmup_min_s, iterations=a.frames,
+                                     seconds=a.seconds, fps=a.fps,
                                      csv=tmp / "per_frame.csv", log=log)
             else:
                 fn = methods.make(name, a.threads)
                 fw: dict = {}
-                run = run_timed(fn, frames, warmup=a.warmup, iterations=a.frames, seconds=a.seconds, log=log,
+                run = run_timed(fn, frames, warmup=a.warmup, warmup_min_s=a.warmup_min_s, iterations=a.frames,
+                                seconds=a.seconds, log=log,
                                 label=name, log_every=a.log_every, status=lambda: _status(sampler),
                                 on_start=lambda: fw.__setitem__("start", thermal.firmware_reading()),
                                 on_end=lambda: fw.__setitem__("end", thermal.firmware_reading()))
                 run.write_csv(tmp / "per_frame.csv")
-                summary = {"method": name, "frames_loaded": len(frames), "warmup": a.warmup,
+                summary = {"method": name, "frames_loaded": len(frames), "warmup_min_s": a.warmup_min_s,
                            "width": size[0], "height": size[1], "threads": a.threads} | run.summary()
                 summary["firmware"] = fw
         finally:
@@ -153,7 +155,10 @@ def main(argv: list[str] | None = None) -> int:
                         "resolution, padded) or NAME@N (resized to NxN and back)")
     t.add_argument("--size", default="1280x720", help="WxH, both even (default 1280x720)")
     t.add_argument("--threads", type=int, default=4)
-    t.add_argument("--warmup", type=int, default=20)
+    t.add_argument("--warmup", type=int, default=20, help="untimed calls first (default 20)")
+    t.add_argument("--warmup-min-s", type=float, default=2.0,
+                   help="and at least this many seconds of them, so the CPU governor has raised the clock "
+                        "(default 2)")
     g = t.add_mutually_exclusive_group()
     g.add_argument("--frames", type=int, help="timed calls (default: one pass over the loaded frames)")
     g.add_argument("--seconds", type=float, help="time-bound run instead, for sustained throughput")

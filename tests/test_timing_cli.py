@@ -29,6 +29,15 @@ def test_run_timed_hooks_bracket_the_timed_loop(frames):
     assert events == ["call", "call", "start", "call", "call", "call", "end"]
 
 
+def test_run_timed_warmup_lasts_at_least_min_seconds(frames):
+    import time
+
+    run = run_timed(lambda f: time.sleep(0.005), frames, warmup=1, warmup_min_s=0.1, iterations=2,
+                    log=lambda _: None)
+    assert run.warmup_calls >= 15  # 0.1 s of 5 ms calls, not just the 1 call asked for
+    assert run.summary()["warmup_calls"] == run.warmup_calls
+
+
 def test_run_timed_seconds_bound(frames):
     run = run_timed(lambda f: None, frames, warmup=0, seconds=0.05, log=lambda _: None)
     assert run.wall_s >= 0.05 and len(run.ms) > 0
@@ -67,6 +76,15 @@ def test_ee_vis_is_deterministic_across_threads(ee_vis, frames, tmp_path):
     assert all(np.array_equal(a, b) for a, b in zip(one, four))
 
 
+def test_ee_vis_warmup_lasts_at_least_min_seconds(ee_vis, frames, tmp_path):
+    yuv = tmp_path / "in.yuv"
+    eeye.write_yuv(frames, yuv)
+    h, w = frames[0].shape[:2]
+    s = eeye.run_ee_vis(ee_vis, yuv, (w, h), still=False, threads=1, warmup=1, warmup_min_s=0.2,
+                        iterations=3, seconds=None, fps=30, csv=None, log=lambda _: None)
+    assert s["warmup_calls"] > 1 and s["warmup_min_s"] == 0.2 and s["iterations"] == 3
+
+
 def test_cli_time_writes_complete_run(ee_vis, frames, tmp_path):
     src = tmp_path / "frames"
     src.mkdir()
@@ -74,7 +92,8 @@ def test_cli_time_writes_complete_run(ee_vis, frames, tmp_path):
         cv2.imwrite(str(src / f"{i}.png"), f)
     out = tmp_path / "run"
     rc = cli.main(["time", "--input", str(src), "--out", str(out), "--size", "96x64", "--threads", "2",
-                   "--warmup", "2", "--frames", "8", "--method", "clahe", "--method", "eeye",
+                   "--warmup", "2", "--warmup-min-s", "0.05", "--frames", "8", "--method", "clahe",
+                   "--method", "eeye",
                    "--ee-vis", str(ee_vis), "--thermal-interval", "0.1",
                    "--cooling", "test-laptop", "--ambient-c", "21.5"])
     assert rc == 0
@@ -85,6 +104,7 @@ def test_cli_time_writes_complete_run(ee_vis, frames, tmp_path):
     for m in ("clahe", "eeye"):
         s = json.loads((out / m / "summary.json").read_text())
         assert s["iterations"] == 8 and s["width"] == 96 and "thermal" in s
+        assert s["warmup_calls"] >= 2 and s["warmup_min_s"] == 0.05
         # Firmware readings around the timed loop, in the same shape from Python and from ee_vis (None/null
         # where vcgencmd is absent, as on a laptop).
         assert set(s["firmware"]) == {"start", "end"}

@@ -29,6 +29,7 @@ def run_ee_vis(
     still: bool,
     threads: int,
     warmup: int,
+    warmup_min_s: float = 0.0,
     iterations: int | None,
     seconds: float | None,
     fps: float,
@@ -40,7 +41,8 @@ def run_ee_vis(
     if not os.access(ee_vis, os.X_OK):
         raise FileNotFoundError(f"{ee_vis} is not built: make -C native")
     w, h = size
-    cmd = [str(ee_vis), "-s", f"{w}x{h}", "-r", str(fps), "--warmup", str(warmup)]
+    cmd = [str(ee_vis), "-s", f"{w}x{h}", "-r", str(fps), "--warmup", str(warmup),
+           "--warmup-s", str(warmup_min_s)]
     if still:
         cmd.append("--still")
     if seconds is not None:

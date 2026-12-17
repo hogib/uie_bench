@@ -6,7 +6,7 @@
 // rest of eeye's effect chain is not linked.
 //
 //   ee_vis -s WxH [-r fps] [--still] [--warmup N] [--frames N | --seconds S]
-//          [--log-every N] [--csv per_frame.csv] in.yuv [out.yuv]
+//          [--warmup-s S] [--log-every N] [--csv per_frame.csv] in.yuv [out.yuv]
 //
 // in.yuv: planar YUV 4:2:2, full range, 8 bits (ffmpeg's yuvj422p), the
 // format eeye holds a frame in. All its whole frames are loaded into memory
@@ -19,6 +19,8 @@
 //           picture, with no smoothing over time. This is the "without the
 //           filter" variant. Creating the state is not timed.
 // --warmup  untimed iterations first (default 20).
+// --warmup-s  and at least this many seconds of them (default 0), so that
+//           a governor such as ondemand has raised the clock first.
 // --frames  timed iterations (default: one pass over the loaded frames).
 // --seconds time-bound run instead: iterate until S seconds of timed work.
 // out.yuv   the corrected frames of the first pass, in input order. Needs
@@ -109,7 +111,7 @@ static double percentile(const double *sorted, size_t n, double f) {
 static int usage(void) {
   fprintf(stderr,
           "usage: ee_vis -s WxH [-r fps] [--still] [--warmup N] "
-          "[--frames N | --seconds S] [--log-every N] [--csv FILE] "
+          "[--warmup-s S] [--frames N | --seconds S] [--log-every N] [--csv FILE] "
           "in.yuv [out.yuv]\n");
   return 2;
 }
@@ -118,7 +120,7 @@ int main(int argc, char **argv) {
   const char *in_path = NULL, *out_path = NULL, *csv_path = NULL;
   unsigned w = 0, h = 0;
   long warmup = 20, frames_arg = -1, log_every = 100;
-  double fps = 30, seconds = 0;
+  double fps = 30, seconds = 0, warmup_s = 0;
   bool still = false;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "-s") && i + 1 < argc) {
@@ -128,6 +130,8 @@ int main(int argc, char **argv) {
       fps = atof(argv[++i]);
     else if (!strcmp(argv[i], "--still"))
       still = true;
+    else if (!strcmp(argv[i], "--warmup-s") && i + 1 < argc)
+      warmup_s = atof(argv[++i]);
     else if (!strcmp(argv[i], "--warmup") && i + 1 < argc)
       warmup = atol(argv[++i]);
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc)
@@ -149,7 +153,7 @@ int main(int argc, char **argv) {
   }
   if (!in_path || !w || !h || (w & 1) || fps <= 0 || warmup < 0 ||
       log_every < 1 || seconds < 0 || (seconds > 0 && frames_arg >= 0) ||
-      (out_path && warmup != 0))
+      warmup_s < 0 || (out_path && (warmup != 0 || warmup_s != 0)))
     return usage();
 
   // Load every whole frame.
@@ -211,22 +215,31 @@ int main(int argc, char **argv) {
   double t_start = 0, cpu_start = 0, last_log = 0;
   double arm_start = -1;
   long thr_start = -1;
+  // Warm-up lasts at least `warmup` calls and at least `warmup_s` seconds:
+  // a call count alone can be over in milliseconds, before a governor such
+  // as ondemand has raised the clock.
+  bool warming = warmup > 0 || warmup_s > 0, started = false;
+  long n_warm = 0, it = 0;
+  const double warm_start = now_s();
 
-  for (long it = -warmup;; it++) {
-    if (it == 0) {
+  for (;;) {
+    if (warming && n_warm >= warmup && now_s() - warm_start >= warmup_s)
+      warming = false;
+    if (!warming && !started) {
+      started = true;
       arm_start = vc_arm_mhz();
       thr_start = vc_throttled();
       t_start = now_s();
       cpu_start = cpu_s();
       last_log = t_start;
     }
-    if (it >= 0) {
+    if (!warming) {
       if (timed > 0 && it >= timed)
         break;
       if (seconds > 0 && now_s() - t_start >= seconds)
         break;
     }
-    const size_t k = (size_t)((it % (long)nf + (long)nf) % (long)nf);
+    const size_t k = (size_t)((warming ? n_warm : it) % (long)nf);
     const uint8_t *src[3] = {fr[k], fr[k] + ysz, fr[k] + ysz + csz};
     uint8_t *const dp[3] = {dst, dst + ysz, dst + ysz + csz};
     if (still) {
@@ -246,8 +259,10 @@ int main(int argc, char **argv) {
       fprintf(stderr, "ee_vis: auto_vis_apply could not allocate\n");
       return 1;
     }
-    if (it < 0)
+    if (warming) {
+      n_warm++;
       continue;
+    }
 
     if (nm == mcap) {
       mcap *= 2;
@@ -280,6 +295,7 @@ int main(int argc, char **argv) {
               rate, el, eta > 0 ? eta : 0);
       last_log = t1;
     }
+    it++;
   }
   const double wall = now_s() - t_start, cpu = cpu_s() - cpu_start;
   const double arm_end = vc_arm_mhz();
@@ -306,12 +322,14 @@ int main(int argc, char **argv) {
   threads = omp_get_max_threads();
 #endif
   printf("{\"method\": \"%s\", \"frames_loaded\": %zu, \"iterations\": %zu, "
-         "\"warmup\": %ld, \"width\": %u, \"height\": %u, \"threads\": %d, "
+         "\"warmup_calls\": %ld, \"warmup_min_s\": %.3f, \"width\": %u, "
+         "\"height\": %u, \"threads\": %d, "
          "\"still\": %s, \"wall_s\": %.4f, \"cpu_s\": %.4f, "
          "\"cpu_s_per_frame\": %.6f, \"fps\": %.3f, \"ms_mean\": %.4f, "
          "\"ms_p50\": %.4f, \"ms_p95\": %.4f, \"ms_p99\": %.4f, "
          "\"ms_max\": %.4f, ",
-         still ? "eeye-still" : "eeye", nf, nm, warmup, w, h, threads,
+         still ? "eeye-still" : "eeye", nf, nm, n_warm, warmup_s, w, h,
+         threads,
          still ? "true" : "false", wall, cpu, cpu / (double)nm,
          (double)nm / wall, sum / (double)nm, percentile(ms, nm, 0.50),
          percentile(ms, nm, 0.95), percentile(ms, nm, 0.99), ms[nm - 1]);

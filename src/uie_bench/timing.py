@@ -26,10 +26,12 @@ class TimedRun:
     t_s: np.ndarray  # end of each call, seconds since the timed loop began
     wall_s: float
     cpu_s: float
+    warmup_calls: int = 0
 
     def summary(self) -> dict:
         n = len(self.ms)
         return {
+            "warmup_calls": self.warmup_calls,
             "iterations": n,
             "wall_s": round(self.wall_s, 4),
             "cpu_s": round(self.cpu_s, 4),
@@ -54,6 +56,7 @@ def run_timed(
     frames: Sequence[np.ndarray],
     *,
     warmup: int = 20,
+    warmup_min_s: float = 0.0,
     iterations: int | None = None,
     seconds: float | None = None,
     log: Callable[[str], None] = print,
@@ -63,8 +66,11 @@ def run_timed(
     on_start: Callable[[], None] | None = None,
     on_end: Callable[[], None] | None = None,
 ) -> TimedRun:
-    """`on_start` runs after warm-up and before the timed loop, `on_end` right after it. Both are outside the
-    timed region; they are where the firmware's clock is read."""
+    """Warm-up lasts at least `warmup` calls and at least `warmup_min_s` seconds. A call count alone can be over in
+    milliseconds, before a governor such as ondemand has raised the clock.
+
+    `on_start` runs after warm-up and before the timed loop, `on_end` right after it. Both are outside the timed
+    region; they are where the firmware's clock is read."""
     if not frames:
         raise ValueError("no frames")
     if iterations is not None and seconds is not None:
@@ -74,8 +80,11 @@ def run_timed(
     if (iterations is not None and iterations < 1) or (seconds is not None and seconds <= 0):
         raise ValueError("nothing to time")
     n = len(frames)
-    for i in range(warmup):
-        fn(frames[i % n])
+    warm_calls = 0
+    warm_until = time.perf_counter() + warmup_min_s
+    while warm_calls < warmup or time.perf_counter() < warm_until:
+        fn(frames[warm_calls % n])
+        warm_calls += 1
 
     iters, frame_ix, ms, ts = [], [], [], []
     if on_start:
@@ -111,4 +120,4 @@ def run_timed(
         on_end()
     if i == 0:
         raise RuntimeError("no timed iteration ran")
-    return TimedRun(np.array(iters), np.array(frame_ix), np.array(ms), np.array(ts), wall, cpu)
+    return TimedRun(np.array(iters), np.array(frame_ix), np.array(ms), np.array(ts), wall, cpu, warm_calls)
