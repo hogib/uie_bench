@@ -1,0 +1,26 @@
+{
+ "name": "mobileie",
+ "paper": "Yan, Li, Zhang, Liu, Shi, Zhu & Zhang, MobileIE: An Extremely Lightweight and Effective ConvNet for Real-Time Image Enhancement on Mobile Devices, ICCV 2025, pp. 21949-21960, doi:10.1109/ICCV51701.2025.02038",
+ "source": "https://github.com/AVC2-UESTC/MobileIE @ 7030d125e28a0b9c30075f84f79f165acd13bdc5, pretrain/uieb_best_slim.pkl (Apache-2.0)",
+ "weights_sha256": "0d9855a192504375aca5954f9ca839c49787f97714ee2b43f704f2d16c78d007",
+ "trained_on": "UIEB",
+ "color": "rgb",
+ "input_range": [
+  0.0,
+  1.0
+ ],
+ "output_range": [
+  0.0,
+  1.0
+ ],
+ "multiple": 1,
+ "native_size": null,
+ "opset": 17,
+ "torch": "2.16.0+cpu",
+ "max_abs_diff_vs_torch": {
+  "256x256": 1.8358230590820312e-05,
+  "1280x720": 1.633167266845703e-05
+ },
+ "onnx_sha256": "8966cae888f77a1368a004420c58ec7e3637c7bbe79e8f8b18ce40ccab03b539",
+ "onnx_file": "mobileie.onnx"
+}

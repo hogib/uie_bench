@@ -61,6 +61,7 @@ uv run uie-bench time ... --method funiegan --method funiegan@256
 | Model | Source | Check |
 |---|---|---|
 | `funiegan` | FUnIE-GAN generator (Islam et al., IEEE RA-L 2020), re-implemented, weights from github.com/xahidbuffon/FUnIE-GAN @ 8f934c8 (MIT) | ONNX vs PyTorch, max abs diff 1.2e-5 |
+| `mobileie` | MobileIE, re-parameterised, UIEB weights (Yan et al., ICCV 2025), re-implemented, weights from github.com/AVC2-UESTC/MobileIE @ 7030d12 (Apache-2.0) | ONNX vs PyTorch, max abs diff 1.8e-5 |
 
 `native/vendor/electric-eye/` holds eeye's correction, copied unchanged from electric-eye (see `PROVENANCE.md`
 there). `ee_vis` output was checked byte-identical to electric-eye's own `bench/ee_run`: video and still modes, 1 and
