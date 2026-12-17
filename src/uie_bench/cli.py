@@ -143,6 +143,108 @@ def cmd_time(a: argparse.Namespace) -> int:
     return 0
 
 
+def _clip_fps(path: str) -> float | None:
+    cap = cv2.VideoCapture(path)
+    fps = cap.get(cv2.CAP_PROP_FPS) if cap.isOpened() else 0.0
+    cap.release()
+    return fps if fps and fps > 0 else None
+
+
+def cmd_warp(a: argparse.Namespace) -> int:
+    """Warping error of each method's output on each clip, against the raw clip's own flow."""
+    import numpy as np
+
+    from . import quality
+    from .eeye import enhance as ee_enhance
+
+    size = parse_size(a.size)
+    out = Path(a.out)
+    if out.exists() and any(out.iterdir()):
+        print(f"uie-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log(out / "run.log")
+    print(f"uie-bench: progress log: {out / 'run.log'}", file=sys.stderr)
+    cv2.setNumThreads(a.threads)
+
+    ee_vis = Path(a.ee_vis)
+    record = {
+        "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "argv": sys.argv,
+        "args": vars(a) | {"func": None},
+        "code": envinfo.code_version(),
+        "machine": envinfo.machine(),
+        "software": envinfo.software(),
+        "native": envinfo.native_build(ee_vis) if any(m in methods.NATIVE for m in a.method) else None,
+        "inputs": [],
+        "clips_done": [],
+    }
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    if record["code"]["dirty"]:
+        log("warning: uncommitted changes in uie_bench; the run record lists them")
+
+    rows_path, pairs_path = out / "warp.csv.tmp", out / "per_pair.csv.tmp"
+    rows = open(rows_path, "w", buffering=1)
+    rows.write("clip,method,pairs,e_warp,e_warp_raw,ratio_to_raw,mask_fraction\n")
+    pairs = open(pairs_path, "w", buffering=1)
+    pairs.write("clip,method,t,e_warp\n")
+    fns = {m: methods.make(m, a.threads) for m in a.method if m not in methods.NATIVE}
+    produced = 0
+    for clip in a.input:
+        frames, sources = load_frames(clip, size, a.max_input_frames)
+        if len(frames) < 2:
+            log(f"{clip}: fewer than 2 frames, skipped")
+            continue
+        fps = a.fps or _clip_fps(clip) or 30.0
+        name = Path(clip).stem
+        record["inputs"].append({"clip": clip, "frames": len(frames), "fps": fps,
+                                 "sha256": [sha256_file(p) for p in sources]})
+        t0 = time.monotonic()
+        corr = quality.correspondences(frames)
+        frac = quality.mask_fraction(corr)
+        raw_err = float(np.nanmean(quality.pair_errors(frames, corr)))
+        log(f"{name}: {len(frames)} frames at {fps:g} fps, flow in {time.monotonic() - t0:.1f} s, "
+            f"{frac:.0%} of pixels unoccluded, raw E_warp {raw_err:.5f}")
+        shots = out / "frames" / name
+        shots.mkdir(parents=True, exist_ok=True)
+        mid = len(frames) // 2
+        cv2.imwrite(str(shots / "raw.jpg"), cv2.resize(frames[mid], (size[0] // 2, size[1] // 2)),
+                    [cv2.IMWRITE_JPEG_QUALITY, 90])
+        for m in a.method:
+            t1 = time.monotonic()
+            if m in methods.NATIVE:
+                enhanced = ee_enhance(frames, out, still=m == "eeye-still", ee_vis=ee_vis, fps=fps,
+                                      threads=a.threads)
+                for f in ("ee_in.yuv", "ee_out.yuv"):
+                    (out / f).unlink(missing_ok=True)
+            else:
+                enhanced = [fns[m](f) for f in frames]
+            errs = quality.pair_errors(enhanced, corr)
+            e = float(np.nanmean(errs))
+            ratio = e / raw_err if raw_err > 0 else float("nan")
+            rows.write(f"{name},{m},{len(errs)},{e:.6g},{raw_err:.6g},{ratio:.4f},{frac:.4f}\n")
+            pairs.writelines(f"{name},{m},{t},{v:.6g}\n" for t, v in enumerate(errs))
+            cv2.imwrite(str(shots / f"{m}.jpg"), cv2.resize(enhanced[mid], (size[0] // 2, size[1] // 2)),
+                        [cv2.IMWRITE_JPEG_QUALITY, 90])
+            produced += 1
+            log(f"{name}: {m}: E_warp {e:.5f} ({ratio:.2f} x raw) in {time.monotonic() - t1:.1f} s")
+        record["clips_done"].append(name)
+        (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+
+    rows.close()
+    pairs.close()
+    if not produced:
+        log("nothing scored")
+        return 1
+    rows_path.rename(out / "warp.csv")
+    pairs_path.rename(out / "per_pair.csv")
+    record["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    (out / "DONE").write_text(record["finished_utc"] + "\n")
+    log(f"all done: {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="uie-bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -176,6 +278,18 @@ def main(argv: list[str] | None = None) -> int:
                    help="the board's thermal condition, recorded with the run, e.g. bare-open-air, fan, sealed-box")
     t.add_argument("--ambient-c", type=float, help="room or enclosure temperature (C), if measured")
     t.set_defaults(func=cmd_time)
+
+    w = sub.add_parser("warp", help="temporal stability: flow warping error of each method's output")
+    w.add_argument("--input", action="append", required=True, help="a video clip; repeat for several")
+    w.add_argument("--out", required=True, help="a new or empty directory for the results")
+    w.add_argument("--method", action="append", required=True, type=methods.check,
+                   help="repeat for several (raw is always scored, as the reference)")
+    w.add_argument("--size", default="1280x720", help="WxH, both even (default 1280x720)")
+    w.add_argument("--max-input-frames", type=int, default=60, help="frames per clip, from its start (default 60)")
+    w.add_argument("--fps", type=float, help="capture rate for eeye's smoothing (default: the clip's own)")
+    w.add_argument("--threads", type=int, default=2)
+    w.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
+    w.set_defaults(func=cmd_warp)
     a = ap.parse_args(argv)
     return a.func(a)
 

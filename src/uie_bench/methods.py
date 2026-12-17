@@ -22,6 +22,17 @@ def _raw() -> Method:
     return lambda bgr: bgr.copy()
 
 
+def _raw_resized(n: int) -> Method:
+    # The reference for a learned NAME@N: the frame squeezed to NxN and back with the same interpolation and nothing
+    # else, so the blur the round trip adds (which by itself lowers the warping error) is not credited to the model.
+    def raw_resized(bgr: np.ndarray) -> np.ndarray:
+        h, w = bgr.shape[:2]
+        small = cv2.resize(bgr, (n, n), interpolation=cv2.INTER_AREA)
+        return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    return raw_resized
+
+
 def _he() -> Method:
     def he(bgr: np.ndarray) -> np.ndarray:
         ycc = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
@@ -54,6 +65,7 @@ def _grayworld_clahe() -> Method:
 
 FACTORIES: dict[str, Callable[[], Method]] = {
     "raw": _raw,
+    "raw@256": lambda: _raw_resized(256),
     "he": _he,
     "clahe": _clahe,
     "grayworld": _grayworld,

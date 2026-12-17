@@ -36,6 +36,30 @@ The other files in `OUT/`:
 - `eeye` and `eeye-still` run in C on eeye's native YUV 4:2:2 format, through `native/ee_vis`: statistics plus
   correction, the region eeye itself runs.
 - `eeye-still` starts each frame afresh, which is the correction without its temporal filter.
+- `raw@256` resizes the frame to 256×256 and back and does nothing else. It is the reference for learned
+  `NAME@256` methods, since the round trip blurs the frame.
+
+## Temporal stability
+
+```sh
+uv run uie-bench warp --input CLIP [--input CLIP ...] --out runs/NAME --method raw --method eeye [...]
+```
+
+This command scores the flow warping error of Lai et al. (ECCV 2018) for each method's output:
+- **What is measured:** the masked mean squared difference, in RGB in [0, 1], between each output frame and the next
+  one warped back to it, averaged over the clip.
+- **Flow and occlusion:** DIS flow and a forward-backward occlusion mask, computed once from the *raw* frames and
+  shared by every method.
+- **Reporting:** each method's error is shown beside the raw clip's, and as a ratio to it.
+  - Contrast stretching amplifies the raw residual, and blur lowers it.
+  - The comparison that isolates flicker is `eeye` against `eeye-still`.
+  - Learned `NAME@256` methods are compared with `raw@256`.
+
+Outputs in `OUT/`:
+- `warp.csv`: one row per clip and method;
+- `per_pair.csv`: one row per frame pair;
+- `frames/CLIP/METHOD.jpg`: the middle frame, at half size;
+- `run.json`, `run.log` and `DONE`, as for `time`.
 
 ## Learned models
 
