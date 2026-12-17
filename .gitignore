@@ -17,3 +17,6 @@ runs/
 
 # Exported ONNX models are rebuilt with uie_bench.export; their .json sidecars (with hashes) are committed
 models/*.onnx
+
+# The paper is its own git repository
+paper/
