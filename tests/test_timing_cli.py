@@ -22,6 +22,13 @@ def test_run_timed_counts_and_cycles(frames):
     assert s["iterations"] == 10 and s["ms_p50"] <= s["ms_p99"] <= s["ms_max"]
 
 
+def test_run_timed_hooks_bracket_the_timed_loop(frames):
+    events = []
+    run_timed(lambda f: events.append("call"), frames, warmup=2, iterations=3, log=lambda _: None,
+              on_start=lambda: events.append("start"), on_end=lambda: events.append("end"))
+    assert events == ["call", "call", "start", "call", "call", "call", "end"]
+
+
 def test_run_timed_seconds_bound(frames):
     run = run_timed(lambda f: None, frames, warmup=0, seconds=0.05, log=lambda _: None)
     assert run.wall_s >= 0.05 and len(run.ms) > 0
@@ -68,14 +75,20 @@ def test_cli_time_writes_complete_run(ee_vis, frames, tmp_path):
     out = tmp_path / "run"
     rc = cli.main(["time", "--input", str(src), "--out", str(out), "--size", "96x64", "--threads", "2",
                    "--warmup", "2", "--frames", "8", "--method", "clahe", "--method", "eeye",
-                   "--ee-vis", str(ee_vis), "--thermal-interval", "0.1"])
+                   "--ee-vis", str(ee_vis), "--thermal-interval", "0.1",
+                   "--cooling", "test-laptop", "--ambient-c", "21.5"])
     assert rc == 0
     assert (out / "DONE").exists() and not (out / "_frames.yuv").exists()
     rec = json.loads((out / "run.json").read_text())
     assert rec["methods_done"] == ["clahe", "eeye"] and len(rec["inputs"]["files"]) == len(frames)
+    assert rec["thermal_condition"] == {"cooling": "test-laptop", "ambient_c": 21.5}
     for m in ("clahe", "eeye"):
         s = json.loads((out / m / "summary.json").read_text())
         assert s["iterations"] == 8 and s["width"] == 96 and "thermal" in s
+        # Firmware readings around the timed loop, in the same shape from Python and from ee_vis (None/null
+        # where vcgencmd is absent, as on a laptop).
+        assert set(s["firmware"]) == {"start", "end"}
+        assert set(s["firmware"]["start"]) == {"arm_mhz", "throttled"}
         rows = (out / m / "per_frame.csv").read_text().splitlines()
         assert rows[0] == "iter,frame,ms,t_s" and len(rows) == 9
         assert (out / m / "thermal.csv").exists()
@@ -84,11 +97,13 @@ def test_cli_time_writes_complete_run(ee_vis, frames, tmp_path):
 
 def test_cli_refuses_nonempty_out(tmp_path, frames):
     (tmp_path / "x").write_text("keep me")
-    assert cli.main(["time", "--input", str(tmp_path), "--out", str(tmp_path), "--method", "raw"]) == 2
+    assert cli.main(["time", "--input", str(tmp_path), "--out", str(tmp_path), "--method", "raw",
+                     "--cooling", "x"]) == 2
     assert (tmp_path / "x").read_text() == "keep me"
 
 
 def test_cli_no_frames_is_an_error(tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert cli.main(["time", "--input", str(empty), "--out", str(tmp_path / "o"), "--method", "raw"]) == 1
+    assert cli.main(["time", "--input", str(empty), "--out", str(tmp_path / "o"), "--method", "raw",
+                     "--cooling", "x"]) == 1

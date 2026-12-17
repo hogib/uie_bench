@@ -74,6 +74,12 @@ def vcgencmd_arm_mhz() -> float | None:
         return None
 
 
+def firmware_reading() -> dict:
+    """One reading of the firmware's actual ARM clock and throttle word: None for each where vcgencmd is absent.
+    Taken right after warm-up and right after the timed loop, so even a 1-second run says what clock it ran at."""
+    return {"arm_mhz": vcgencmd_arm_mhz(), "throttled": vcgencmd_throttled()}
+
+
 def _machine_ticks() -> tuple[int, int] | None:
     raw = _read("/proc/stat")
     if not raw:

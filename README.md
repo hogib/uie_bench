@@ -11,7 +11,7 @@ make -C native                      # build ee_vis (eeye's correction), on the m
 uv run pytest -q                    # tests, including ee_vis
 uv run uie-bench time --input FRAMES --out runs/NAME \
     --method raw --method he --method clahe --method grayworld-clahe --method eeye \
-    --threads 4 --warmup 20 --frames 600 --cooldown-temp 50
+    --threads 4 --warmup 20 --frames 600 --cooldown-temp 50 --cooling fan --ambient-c 22
 uv run uie-bench time ... --method clahe --seconds 600   # sustained throughput, for the throttling figure
 ```
 

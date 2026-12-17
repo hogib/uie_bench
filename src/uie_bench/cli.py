@@ -78,6 +78,7 @@ def cmd_time(a: argparse.Namespace) -> int:
         "native": envinfo.native_build(ee_vis) if any(m in methods.NATIVE for m in a.method) else None,
         "inputs": {"path": str(a.input), "frames": len(frames),
                    "files": [{"path": str(p), "sha256": sha256_file(p)} for p in sources]},
+        "thermal_condition": {"cooling": a.cooling, "ambient_c": a.ambient_c},
         "throttled_since_boot_start": thermal.vcgencmd_throttled(),
         "methods_done": [],
     }
@@ -105,11 +106,15 @@ def cmd_time(a: argparse.Namespace) -> int:
                                      csv=tmp / "per_frame.csv", log=log)
             else:
                 fn = methods.make(name, a.threads)
+                fw: dict = {}
                 run = run_timed(fn, frames, warmup=a.warmup, iterations=a.frames, seconds=a.seconds, log=log,
-                                label=name, log_every=a.log_every, status=lambda: _status(sampler))
+                                label=name, log_every=a.log_every, status=lambda: _status(sampler),
+                                on_start=lambda: fw.__setitem__("start", thermal.firmware_reading()),
+                                on_end=lambda: fw.__setitem__("end", thermal.firmware_reading()))
                 run.write_csv(tmp / "per_frame.csv")
                 summary = {"method": name, "frames_loaded": len(frames), "warmup": a.warmup,
                            "width": size[0], "height": size[1], "threads": a.threads} | run.summary()
+                summary["firmware"] = fw
         finally:
             sampler.stop()
         summary["thermal"] = sampler.summary()
@@ -117,9 +122,12 @@ def cmd_time(a: argparse.Namespace) -> int:
         (tmp / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
         final = out / name
         tmp.rename(final)
+        fw = summary.get("firmware") or {}
+        clocks = "/".join("?" if (fw.get(k) or {}).get("arm_mhz") is None else f"{fw[k]['arm_mhz']:.0f}"
+                          for k in ("start", "end"))
         log(f"{name}: done  p50 {summary['ms_p50']:.3f} ms  p99 {summary['ms_p99']:.3f} ms  "
             f"{summary['fps']:.1f} fps  {summary['cpu_s_per_frame'] * 1e3:.3f} CPU-ms/frame  "
-            f"-> {final}")
+            f"clock start/end {clocks} MHz  -> {final}")
         record["methods_done"].append(name)
         (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
 
@@ -159,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--cooldown-temp", type=float, help="before each method, wait until the SoC is this cool (C)")
     t.add_argument("--cooldown-max", type=float, default=300, help="longest cooldown wait (s, default 300)")
     t.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
+    t.add_argument("--cooling", required=True,
+                   help="the board's thermal condition, recorded with the run, e.g. bare-open-air, fan, sealed-box")
+    t.add_argument("--ambient-c", type=float, help="room or enclosure temperature (C), if measured")
     t.set_defaults(func=cmd_time)
     a = ap.parse_args(argv)
     return a.func(a)

@@ -60,7 +60,11 @@ def run_timed(
     label: str = "",
     log_every: int = 100,
     status: Callable[[], str] = lambda: "",
+    on_start: Callable[[], None] | None = None,
+    on_end: Callable[[], None] | None = None,
 ) -> TimedRun:
+    """`on_start` runs after warm-up and before the timed loop, `on_end` right after it. Both are outside the
+    timed region; they are where the firmware's clock is read."""
     if not frames:
         raise ValueError("no frames")
     if iterations is not None and seconds is not None:
@@ -74,6 +78,8 @@ def run_timed(
         fn(frames[i % n])
 
     iters, frame_ix, ms, ts = [], [], [], []
+    if on_start:
+        on_start()
     t_start = time.perf_counter_ns()
     cpu_start = time.process_time()
     last_log = t_start
@@ -101,6 +107,8 @@ def run_timed(
             last_log = t1
     wall = (time.perf_counter_ns() - t_start) / 1e9
     cpu = time.process_time() - cpu_start
+    if on_end:
+        on_end()
     if i == 0:
         raise RuntimeError("no timed iteration ran")
     return TimedRun(np.array(iters), np.array(frame_ix), np.array(ms), np.array(ts), wall, cpu)

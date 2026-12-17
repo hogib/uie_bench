@@ -25,7 +25,10 @@
 //           --warmup 0, so that what is written is what a fresh run produces.
 //
 // Progress lines go to stderr every --log-every iterations (default 100)
-// and at least every 5 s. The summary is one JSON object on stdout.
+// and at least every 5 s. The summary is one JSON object on stdout. Its
+// "firmware" field holds the Pi firmware's actual ARM clock and throttle
+// word (vcgencmd), read right after warm-up and right after the timed loop,
+// outside the timed region; null where vcgencmd is absent.
 #define _POSIX_C_SOURCE 200809L
 #include "auto_vis.h"
 #include "img_stats.h"
@@ -50,6 +53,46 @@ static double cpu_s(void) {
   getrusage(RUSAGE_SELF, &ru);
   return (double)ru.ru_utime.tv_sec + (double)ru.ru_utime.tv_usec / 1e6 +
          (double)ru.ru_stime.tv_sec + (double)ru.ru_stime.tv_usec / 1e6;
+}
+
+// The Pi firmware's view, through vcgencmd: the ARM clock actually running
+// (MHz) and the throttle word. Queried outside the timed region only, right
+// after warm-up and right after the timed loop. -1 where vcgencmd is absent.
+static double vc_arm_mhz(void) {
+  FILE *p = popen("vcgencmd measure_clock arm 2>/dev/null", "r");
+  double hz = -1;
+  if (p) {
+    char buf[128];
+    if (fgets(buf, sizeof buf, p)) {
+      const char *eq = strchr(buf, '=');
+      if (eq)
+        hz = atof(eq + 1);
+    }
+    pclose(p);
+  }
+  return hz > 0 ? hz / 1e6 : -1;
+}
+
+static long vc_throttled(void) {
+  FILE *p = popen("vcgencmd get_throttled 2>/dev/null", "r");
+  long v = -1;
+  if (p) {
+    char buf[128];
+    if (fgets(buf, sizeof buf, p)) {
+      const char *eq = strchr(buf, '=');
+      if (eq)
+        v = strtol(eq + 1, NULL, 16);
+    }
+    pclose(p);
+  }
+  return v;
+}
+
+static void json_num(const char *key, double v, int digits) {
+  if (v < 0)
+    printf("\"%s\": null", key);
+  else
+    printf("\"%s\": %.*f", key, digits, v);
 }
 
 static int cmp_double(const void *a, const void *b) {
@@ -166,9 +209,13 @@ int main(int argc, char **argv) {
   const uint64_t period_ns = (uint64_t)(1e9 / fps);
   uint64_t capture_ns = 1000000000ull; // any start but 0 ("unknown")
   double t_start = 0, cpu_start = 0, last_log = 0;
+  double arm_start = -1;
+  long thr_start = -1;
 
   for (long it = -warmup;; it++) {
     if (it == 0) {
+      arm_start = vc_arm_mhz();
+      thr_start = vc_throttled();
       t_start = now_s();
       cpu_start = cpu_s();
       last_log = t_start;
@@ -235,6 +282,8 @@ int main(int argc, char **argv) {
     }
   }
   const double wall = now_s() - t_start, cpu = cpu_s() - cpu_start;
+  const double arm_end = vc_arm_mhz();
+  const long thr_end = vc_throttled();
   if (out && fclose(out) != 0) {
     fprintf(stderr, "ee_vis: cannot write %s\n", out_path);
     return 1;
@@ -261,11 +310,21 @@ int main(int argc, char **argv) {
          "\"still\": %s, \"wall_s\": %.4f, \"cpu_s\": %.4f, "
          "\"cpu_s_per_frame\": %.6f, \"fps\": %.3f, \"ms_mean\": %.4f, "
          "\"ms_p50\": %.4f, \"ms_p95\": %.4f, \"ms_p99\": %.4f, "
-         "\"ms_max\": %.4f}\n",
+         "\"ms_max\": %.4f, ",
          still ? "eeye-still" : "eeye", nf, nm, warmup, w, h, threads,
          still ? "true" : "false", wall, cpu, cpu / (double)nm,
          (double)nm / wall, sum / (double)nm, percentile(ms, nm, 0.50),
          percentile(ms, nm, 0.95), percentile(ms, nm, 0.99), ms[nm - 1]);
+  // Firmware readings around the timed loop (null without vcgencmd).
+  printf("\"firmware\": {\"start\": {");
+  json_num("arm_mhz", arm_start, 1);
+  printf(", ");
+  json_num("throttled", (double)thr_start, 0);
+  printf("}, \"end\": {");
+  json_num("arm_mhz", arm_end, 1);
+  printf(", ");
+  json_num("throttled", (double)thr_end, 0);
+  printf("}}}\n");
   auto_vis_destroy(av);
   for (size_t i = 0; i < nf; i++)
     free(fr[i]);
