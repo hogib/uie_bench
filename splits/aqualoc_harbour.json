@@ -1,0 +1,105 @@
+{
+  "dataset": "AQUALOC, harbour site (Ferrera et al. 2019), monochrome 640x512 at 20 fps",
+  "source": "http://www.lirmm.fr/aqualoc/",
+  "local_root": "~/data/Harbor_sites_sequences",
+  "decided": "2026-12-18",
+  "decided_by": "H. Oguz Bolat",
+  "rule": "Split by whole sequence, never by time within a sequence. Dev sequences may be used for any choice: ORB-SLAM3 settings, which enhancers enter the VO comparison, how lost tracking is scored, how stability clips are cut. Test sequences are not opened, run or evaluated until the method freeze is declared; then every choice above is applied to them unchanged.",
+  "dev": [
+    "01",
+    "04"
+  ],
+  "test": [
+    "02",
+    "03",
+    "05",
+    "06",
+    "07"
+  ],
+  "why": "Dev is about 29% of the time and 35% of the path, leaving five test sequences. 04 is the only sequence with real gaps in its ground truth (93% coverage), so gap handling in scoring is built on dev.",
+  "metadata_seen_before_split": "Image timestamp CSVs and COLMAP trajectory files of all seven (counts, duration, path length, extent). No frame was opened and no method was run.",
+  "known_issues": [
+    "The new_*.txt ground truth has one pose every 5 frames; its first column is the frame index, not time.",
+    "The detected-loop matrices for 05, 06 and 07 do not match their sequences (06's has the size 05's should have, 07's the size 06's should have, 05's matches none). Do not use them."
+  ],
+  "sequences": {
+    "01": {
+      "split": "dev",
+      "frames": 4586,
+      "duration_s": 229.3,
+      "gt_poses": 918,
+      "gt_path_m": 36.7,
+      "files_sha256": {
+        "harbor_sequence_01/raw_data/harbor_img_sequence_01.csv": "5f5040bb53e492a37d9325611700ee4bb52815b16c124e3eb400415824ec8c81",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_01.txt": "583867461ad740bb6f2b6785c05af4b36cc50aa7d3ed5dc94b77dbf74a474361"
+      }
+    },
+    "02": {
+      "split": "test",
+      "frames": 8142,
+      "duration_s": 407.2,
+      "gt_poses": 1590,
+      "gt_path_m": 68.9,
+      "files_sha256": {
+        "harbor_sequence_02/raw_data/harbor_img_sequence_02.csv": "4cb098494f88163386852ccb803f85505c2bd324f5c557cb5e26024c606f377e",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_02.txt": "b7a68f0f29fcde15b9126c21a4ecdf859f0e068f536e627eb69bd2456150b72a"
+      }
+    },
+    "03": {
+      "split": "test",
+      "frames": 5151,
+      "duration_s": 257.6,
+      "gt_poses": 1031,
+      "gt_path_m": 23.0,
+      "files_sha256": {
+        "harbor_sequence_03/raw_data/harbor_img_sequence_03.csv": "39d7a847cbd80a2cd1ebeeab5d167e0629ea133dc61b6c18488232c13cff6c6c",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_03.txt": "9f8e77b09fb88c067c0b312c1e4ee5fe2f27e4c2a7ee9674f971c803bae05cda"
+      }
+    },
+    "04": {
+      "split": "dev",
+      "frames": 4125,
+      "duration_s": 206.3,
+      "gt_poses": 770,
+      "gt_path_m": 47.6,
+      "files_sha256": {
+        "harbor_sequence_04/raw_data/harbor_img_sequence_04.csv": "9baf5979c62a20c88419c4eb4840772ccc7c7fcf2bf781878c1883bd35607e2f",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_04.txt": "284253b522549b4b78f5d9e90f2fdf0cae4eeb122298023374758a39fd136f11"
+      }
+    },
+    "05": {
+      "split": "test",
+      "frames": 3458,
+      "duration_s": 172.9,
+      "gt_poses": 692,
+      "gt_path_m": 27.0,
+      "files_sha256": {
+        "harbor_sequence_05/raw_data/harbor_img_sequence_05.csv": "8acdbb180d057437675df3bf761e01904e648fd949cb55d79128ebd39c50f0cb",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_05.txt": "960dab529942875ed25f9d2b6dbde2adf34f86a12adf7d9b07459cf5fb9ec846"
+      }
+    },
+    "06": {
+      "split": "test",
+      "frames": 2537,
+      "duration_s": 126.9,
+      "gt_poses": 508,
+      "gt_path_m": 11.7,
+      "files_sha256": {
+        "harbor_sequence_06/raw_data/harbor_img_sequence_06.csv": "4e2750c5dc41e85453c487cb1eeec5d07aa00233f03c6f0a927bf2f9f6592165",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_06.txt": "0dc486beb64d7e9dd41a695396296a06df16fd4716a7f16e998d25410622db00"
+      }
+    },
+    "07": {
+      "split": "test",
+      "frames": 2261,
+      "duration_s": 113.0,
+      "gt_poses": 447,
+      "gt_path_m": 23.9,
+      "files_sha256": {
+        "harbor_sequence_07/raw_data/harbor_img_sequence_07.csv": "fd44bcbb02f713454e7fee672eb6702cfa5f50d6797ac35251080d62a7750a90",
+        "harbor_groundtruth_files/new_harbor_colmap_traj_sequence_07.txt": "ed35d0825c3db3d992c783ccfa23963a41687f220de2554496f3ed583ac0a0f4"
+      }
+    }
+  },
+  "prior_use": "The eeye JOE manuscript evaluated eeye on the first 60 s of harbour sequence 01 (a dev sequence; confirmed by the user 2026-12-18). eeye was not tuned or trained on it. No test sequence has been used before."
+}

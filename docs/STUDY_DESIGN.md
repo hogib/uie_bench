@@ -50,6 +50,11 @@ Do not claim "first Pi timing" or "first energy measurement".
   - The paper is eligible for IEEE Xplore.
 - **Held-out test set: 3D TURBID.** It is not downloaded, inspected or evaluated until the user declares the method
   freeze. Development uses UIEB and Brackish only.
+- **AQUALOC harbour split (2026-12-18), in `splits/aqualoc_harbour.json`:** whole sequences, never cut in time.
+  - Development: 01 and 04. Test: 02, 03, 05, 06 and 07.
+  - Test sequences are held out like 3D TURBID: not opened, run or evaluated until the method freeze.
+  - Prior use: the JOE manuscript evaluated eeye on the first 60 s of sequence 01, a development sequence; eeye was
+    not tuned or trained on it. No test sequence has been used before.
 
 ## 1a. Conference scope: what goes in, and what is cut
 
@@ -142,7 +147,8 @@ Fairness rules:
 ## 5. Datasets: development and frozen test sets
 
 Before any constant is tuned, decide which sets are development and which are **frozen test**. UIEB, Brackish and
-AQUALOC have already been seen in the JOE paper, so they cannot serve as clean test sets for anything we tune.
+the first 60 s of AQUALOC harbour 01 have already been seen in the JOE paper, so they cannot serve as clean test sets
+for anything we tune. AQUALOC harbour 02, 03 and 05–07 were not used there and are the VO test set.
 
 | Set | Use | References | Notes |
 |---|---|---|---|
@@ -152,7 +158,7 @@ AQUALOC have already been seen in the JOE paper, so they cannot serve as clean t
 | UVMulti | video, test | UVEB-style refs + depth *(agent)* | 100 ROV videos at native 1280×720 *(agent)*; strong candidate |
 | MVK subset | video, test, no reference | none | 1,379 moving-camera dive videos, 720p–4K, 30 fps, about 30 s each; temporal and no-reference only |
 | Brackish | video, dev | none | Fixed camera, so warping error mostly measures global flicker |
-| AQUALOC | VO | COLMAP SfM baseline | **Monochrome**, 640×512, 20 Hz; luminance methods only. Shi 2026 reports ATE for VINS-Fusion, Super-VINS and ORB-SLAM3 on ten sequences, so baselines exist |
+| AQUALOC harbour | VO + video; dev 01, 04; **test** 02, 03, 05–07 | COLMAP SfM baseline, one pose every 5 frames | **Monochrome**, 640×512, 20 Hz; luminance methods only. Shi 2026 reports ATE for VINS-Fusion, Super-VINS and ORB-SLAM3 on ten sequences, so baselines exist |
 | FLSea / VAROS / Tank | VO, colour | Metashape / synthetic exact / fiducial *(agent)* | Pick one colour set with an external reference |
 
 ## 6. Metrics
