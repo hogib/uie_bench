@@ -1,6 +1,6 @@
 """Converting published enhancement models to ONNX, on the laptop. Needs the `export` dependency group:
 
-    uv run --group export python -m uee_bench.export.funiegan --weights ... --out models/
+    uv run --group export python -m uie_bench.export.funiegan --weights ... --out models/
 
 Weights are always loaded with torch.load(weights_only=True): a checkpoint is data, never code.
 """

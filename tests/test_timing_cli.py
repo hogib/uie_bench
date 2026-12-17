@@ -7,8 +7,8 @@ import cv2
 import numpy as np
 import pytest
 
-from uee_bench import cli, eeye
-from uee_bench.timing import run_timed
+from uie_bench import cli, eeye
+from uie_bench.timing import run_timed
 
 NATIVE = Path(__file__).resolve().parents[1] / "native"
 

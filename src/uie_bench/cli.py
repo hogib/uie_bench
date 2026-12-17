@@ -1,6 +1,6 @@
-"""uee-bench time: per-frame latency, sustained throughput and CPU cost of enhancers, with thermal state logged.
+"""uie-bench time: per-frame latency, sustained throughput and CPU cost of enhancers, with thermal state logged.
 
-    uv run uee-bench time --input FRAMES --out runs/NAME --method clahe --method eeye [...]
+    uv run uie-bench time --input FRAMES --out runs/NAME --method clahe --method eeye [...]
 
 Each method's results go to OUT/<method>/ (written as OUT/<method>.tmp/, renamed when complete):
 summary.json, per_frame.csv, thermal.csv. OUT/run.json records the machine, software, code version, arguments
@@ -54,11 +54,11 @@ def cmd_time(a: argparse.Namespace) -> int:
     size = parse_size(a.size)
     out = Path(a.out)
     if out.exists() and any(out.iterdir()):
-        print(f"uee-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
+        print(f"uie-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
         return 2
     out.mkdir(parents=True, exist_ok=True)
     log = Log(out / "run.log")
-    print(f"uee-bench: progress log: {out / 'run.log'}", file=sys.stderr)
+    print(f"uie-bench: progress log: {out / 'run.log'}", file=sys.stderr)
 
     cv2.setNumThreads(a.threads)
     frames, sources = load_frames(a.input, size, a.max_input_frames)
@@ -83,7 +83,7 @@ def cmd_time(a: argparse.Namespace) -> int:
     }
     (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
     if record["code"]["dirty"]:
-        log("warning: uncommitted changes in uee_bench; the run record lists them")
+        log("warning: uncommitted changes in uie_bench; the run record lists them")
 
     yuv = None
     for name in a.method:
@@ -134,7 +134,7 @@ def cmd_time(a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="uee-bench")
+    ap = argparse.ArgumentParser(prog="uie-bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("time", help="time enhancers on frames held in memory")
     t.add_argument("--input", required=True, help="a folder of images or a video file")

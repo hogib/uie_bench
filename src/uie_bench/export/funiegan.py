@@ -6,7 +6,7 @@ strictly. It is a five-level U-Net with stride-2 4x4 convolutions, so the input 
 
 Input: RGB in [-1, 1], NCHW. Output: tanh, RGB in [-1, 1]. The authors run it at 256x256.
 
-    uv run --group export python -m uee_bench.export.funiegan \
+    uv run --group export python -m uie_bench.export.funiegan \
         --weights ~/data/models/funiegan/funie_generator.pth --out models/
 """
 from __future__ import annotations

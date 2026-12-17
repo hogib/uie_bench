@@ -1,7 +1,7 @@
 # Study design: real-time underwater enhancement on a Raspberry Pi CPU
 
 Draft 1, 2026-12-17. **Provenance:** drafted by Claude (Opus 5.5) from the literature read on 2026-12-17
-(`~/Manuscripts/uee_lit/READ_LOG.md`); record this for the IEEE AI disclosure. Facts marked *(agent)* come from
+(`~/Manuscripts/uie_lit/READ_LOG.md`); record this for the IEEE AI disclosure. Facts marked *(agent)* come from
 search-agent summaries and have not been read in full yet; verify them before relying on them.
 
 ## 1. Claim the paper can defend

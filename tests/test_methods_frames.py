@@ -2,8 +2,8 @@ import cv2
 import numpy as np
 import pytest
 
-from uee_bench import methods
-from uee_bench.frames import from_yuv422, load_frames, parse_size, to_yuv422
+from uie_bench import methods
+from uie_bench.frames import from_yuv422, load_frames, parse_size, to_yuv422
 
 
 @pytest.mark.parametrize("name", list(methods.FACTORIES))

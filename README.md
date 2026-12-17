@@ -1,4 +1,4 @@
-# uee_bench
+# uie_bench
 
 Underwater image enhancement on an embedded CPU (Raspberry Pi 4). Each enhancer is timed per frame at 1280×720, its
 sustained throughput is measured with thermal state logged, and its quality will be scored. The study design is in
@@ -9,10 +9,10 @@ sustained throughput is measured with thermal state logged, and its quality will
 ```sh
 make -C native                      # build ee_vis (eeye's correction), on the machine that will run it
 uv run pytest -q                    # tests, including ee_vis
-uv run uee-bench time --input FRAMES --out runs/NAME \
+uv run uie-bench time --input FRAMES --out runs/NAME \
     --method raw --method he --method clahe --method grayworld-clahe --method eeye \
     --threads 4 --warmup 20 --frames 600 --cooldown-temp 50
-uv run uee-bench time ... --method clahe --seconds 600   # sustained throughput, for the throttling figure
+uv run uie-bench time ... --method clahe --seconds 600   # sustained throughput, for the throttling figure
 ```
 
 `FRAMES` is a folder of images or a video. At most `--max-input-frames` (default 60) are decoded, resized and held in
@@ -40,9 +40,9 @@ The other files in `OUT/`:
 Models are exported to ONNX on the laptop and run with ONNX Runtime on the Pi's CPU:
 
 ```sh
-uv run --group export python -m uee_bench.export.funiegan \
+uv run --group export python -m uie_bench.export.funiegan \
     --weights ~/data/models/funiegan/funie_generator.pth --out models/
-uv run uee-bench time ... --method funiegan --method funiegan@256
+uv run uie-bench time ... --method funiegan --method funiegan@256
 ```
 
 - **Export:** the `export` group installs CPU-only PyTorch. Checkpoints load with `weights_only=True`. The exporter

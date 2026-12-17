@@ -1,7 +1,7 @@
 """A once-a-second sampler of what decides sustained speed on a Pi: SoC temperature, ARM clock, the firmware's
 throttle flags and whole-machine CPU use. It runs in a background thread during each timed run.
 
-Linux only; on other systems each reading is None. Written for uee_bench, modelled on electric-eye's
+Linux only; on other systems each reading is None. Written for uie_bench, modelled on electric-eye's
 bench/rov/psample.py.
 """
 from __future__ import annotations

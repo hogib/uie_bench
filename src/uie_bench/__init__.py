@@ -1,4 +1,4 @@
-"""uee_bench: underwater enhancement on an embedded CPU, timed and scored."""
+"""uie_bench: underwater enhancement on an embedded CPU, timed and scored."""
 
 
 def main() -> None:

@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from uee_bench import learned, methods
+from uie_bench import learned, methods
 
 pytestmark = pytest.mark.skipif("funiegan" not in learned.available(),
-                                reason="models/funiegan.onnx not exported (uee_bench.export.funiegan)")
+                                reason="models/funiegan.onnx not exported (uie_bench.export.funiegan)")
 
 
 def test_parse():

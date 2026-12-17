@@ -5,7 +5,7 @@ conversions are part of the method and part of its time. State (a CLAHE object) 
 as a deployed program would hold it.
 
 eeye's correction is not here. It runs in C on its own YUV 4:2:2 format (native/ee_vis), and the harness calls it
-through `uee_bench.eeye`.
+through `uie_bench.eeye`.
 """
 from __future__ import annotations
 
@@ -67,11 +67,11 @@ ALL = tuple(FACTORIES) + NATIVE
 
 
 def make(name: str, threads: int = 1) -> Method:
-    """A classical method by name, or a learned one (an exported model in models/, see uee_bench.learned)."""
+    """A classical method by name, or a learned one (an exported model in models/, see uie_bench.learned)."""
     if name in FACTORIES:
         return FACTORIES[name]()
     if name in NATIVE:
-        raise ValueError(f"{name} runs natively (uee_bench.eeye), not as a Python method")
+        raise ValueError(f"{name} runs natively (uie_bench.eeye), not as a Python method")
     from . import learned
 
     try:

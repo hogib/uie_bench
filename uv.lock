@@ -539,7 +539,7 @@ wheels = [
 ]
 
 [[package]]
-name = "uee-bench"
+name = "uie-bench"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
@@ -571,5 +571,5 @@ dev = [{ name = "pytest", specifier = ">=9.2.0" }]
 export = [
     { name = "onnx", specifier = ">=1.23.2" },
     { name = "onnxscript", specifier = ">=0.7.2" },
-    { name = "torch", specifier = ">=2.16.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "uee-bench", group = "export" } },
+    { name = "torch", specifier = ">=2.16.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "uie-bench", group = "export" } },
 ]

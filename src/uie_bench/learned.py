@@ -1,6 +1,6 @@
 """Learned enhancers through ONNX Runtime on the CPU.
 
-A model is `models/<name>.onnx` with its sidecar `models/<name>.json` (written by uee_bench.export): input colour
+A model is `models/<name>.onnx` with its sidecar `models/<name>.json` (written by uie_bench.export): input colour
 order and value range, output range, and the multiple its sides must be.
 
 Method names:
@@ -82,5 +82,5 @@ def make(name: str, threads: int, models_dir: Path = MODELS) -> OnnxMethod:
     model, size = parse(name)
     path = models_dir / f"{model}.onnx"
     if not path.exists() or not path.with_suffix(".json").exists():
-        raise ValueError(f"no model {path} with its .json sidecar; export it first (uee_bench.export)")
+        raise ValueError(f"no model {path} with its .json sidecar; export it first (uie_bench.export)")
     return OnnxMethod(path, threads, size)
