@@ -1,13 +1,16 @@
 [project]
 name = "uee-bench"
 version = "0.1.0"
-description = "Add your description here"
+description = "Underwater image enhancement on an embedded CPU: timed, thermally logged and scored"
 readme = "README.md"
 authors = [
     { name = "Oguzb", email = "hoguzbolat@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "numpy>=2.5.5",
+    "opencv-contrib-python-headless>=5.1.0.95",
+]
 
 [project.scripts]
 uee-bench = "uee_bench:main"
@@ -15,3 +18,12 @@ uee-bench = "uee_bench:main"
 [build-system]
 requires = ["uv_build>=0.13.16,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"

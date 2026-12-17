@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Native build output
+native/build/
+
+# Benchmark results (kept outside the repository, or copied in deliberately)
+runs/

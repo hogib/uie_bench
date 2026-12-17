@@ -1,0 +1,160 @@
+"""uee-bench time: per-frame latency, sustained throughput and CPU cost of enhancers, with thermal state logged.
+
+    uv run uee-bench time --input FRAMES --out runs/NAME --method clahe --method eeye [...]
+
+Each method's results go to OUT/<method>/ (written as OUT/<method>.tmp/, renamed when complete):
+summary.json, per_frame.csv, thermal.csv. OUT/run.json records the machine, software, code version, arguments
+and input hashes. OUT/run.log is the line-buffered progress log (tail -f it). OUT/DONE marks a finished run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import cv2
+
+from . import envinfo, methods, thermal
+from .eeye import DEFAULT_EE_VIS, run_ee_vis, write_yuv
+from .frames import load_frames, parse_size, sha256_file
+from .timing import run_timed
+
+
+class Log:
+    def __init__(self, path: Path):
+        self.f = open(path, "a", buffering=1)
+
+    def __call__(self, msg: str) -> None:
+        line = f"{datetime.now().strftime('%H:%M:%S')} {msg}"
+        self.f.write(line + "\n")
+        print(line, file=sys.stderr, flush=True)
+
+
+def _status(sampler: thermal.Sampler) -> str:
+    s = sampler.latest
+    if s is None:
+        return ""
+    parts = []
+    if s.temp_c is not None:
+        parts.append(f"{s.temp_c:.1f} C")
+    if s.mhz is not None:
+        parts.append(f"{s.mhz:.0f} MHz")
+    if s.throttled:
+        parts.append(f"throttled={hex(s.throttled)}")
+    return "  " + "  ".join(parts) if parts else ""
+
+
+def cmd_time(a: argparse.Namespace) -> int:
+    size = parse_size(a.size)
+    out = Path(a.out)
+    if out.exists() and any(out.iterdir()):
+        print(f"uee-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log(out / "run.log")
+    print(f"uee-bench: progress log: {out / 'run.log'}", file=sys.stderr)
+
+    cv2.setNumThreads(a.threads)
+    frames, sources = load_frames(a.input, size, a.max_input_frames)
+    if not frames:
+        log(f"no frames read from {a.input}")
+        return 1
+    log(f"loaded {len(frames)} frames at {size[0]}x{size[1]} from {a.input}")
+
+    ee_vis = Path(a.ee_vis)
+    record = {
+        "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "argv": sys.argv,
+        "args": vars(a) | {"func": None},
+        "code": envinfo.code_version(),
+        "machine": envinfo.machine(),
+        "software": envinfo.software(),
+        "native": envinfo.native_build(ee_vis) if any(m in methods.NATIVE for m in a.method) else None,
+        "inputs": {"path": str(a.input), "frames": len(frames),
+                   "files": [{"path": str(p), "sha256": sha256_file(p)} for p in sources]},
+        "throttled_since_boot_start": thermal.vcgencmd_throttled(),
+        "methods_done": [],
+    }
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    if record["code"]["dirty"]:
+        log("warning: uncommitted changes in uee_bench; the run record lists them")
+
+    yuv = None
+    for name in a.method:
+        if a.cooldown_temp is not None:
+            thermal.wait_cool(a.cooldown_temp, a.cooldown_max, log)
+        tmp = out / f"{name}.tmp"
+        tmp.mkdir()
+        sampler = thermal.Sampler(tmp / "thermal.csv", a.thermal_interval).start()
+        log(f"{name}: start, {a.threads} threads, warmup {a.warmup}, "
+            + (f"{a.seconds} s" if a.seconds else f"{a.frames or len(frames)} frames"))
+        t0 = time.monotonic()
+        try:
+            if name in methods.NATIVE:
+                if yuv is None:
+                    yuv = out / "_frames.yuv"
+                    write_yuv(frames, yuv)
+                summary = run_ee_vis(ee_vis, yuv, size, still=name == "eeye-still", threads=a.threads,
+                                     warmup=a.warmup, iterations=a.frames, seconds=a.seconds, fps=a.fps,
+                                     csv=tmp / "per_frame.csv", log=log)
+            else:
+                fn = methods.make(name)
+                run = run_timed(fn, frames, warmup=a.warmup, iterations=a.frames, seconds=a.seconds, log=log,
+                                label=name, log_every=a.log_every, status=lambda: _status(sampler))
+                run.write_csv(tmp / "per_frame.csv")
+                summary = {"method": name, "frames_loaded": len(frames), "warmup": a.warmup,
+                           "width": size[0], "height": size[1], "threads": a.threads} | run.summary()
+        finally:
+            sampler.stop()
+        summary["thermal"] = sampler.summary()
+        summary["elapsed_s"] = round(time.monotonic() - t0, 2)
+        (tmp / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+        final = out / name
+        tmp.rename(final)
+        log(f"{name}: done  p50 {summary['ms_p50']:.3f} ms  p99 {summary['ms_p99']:.3f} ms  "
+            f"{summary['fps']:.1f} fps  {summary['cpu_s_per_frame'] * 1e3:.3f} CPU-ms/frame  "
+            f"-> {final}")
+        record["methods_done"].append(name)
+        (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+
+    if yuv is not None:
+        yuv.unlink()
+    record["throttled_since_boot_end"] = thermal.vcgencmd_throttled()
+    record["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    (out / "DONE").write_text(record["finished_utc"] + "\n")
+    log(f"all done: {out}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="uee-bench")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("time", help="time enhancers on frames held in memory")
+    t.add_argument("--input", required=True, help="a folder of images or a video file")
+    t.add_argument("--out", required=True, help="a new or empty directory for the results")
+    t.add_argument("--method", action="append", required=True, choices=methods.ALL,
+                   help="repeat for several; they run in the order given")
+    t.add_argument("--size", default="1280x720", help="WxH, both even (default 1280x720)")
+    t.add_argument("--threads", type=int, default=4)
+    t.add_argument("--warmup", type=int, default=20)
+    g = t.add_mutually_exclusive_group()
+    g.add_argument("--frames", type=int, help="timed calls (default: one pass over the loaded frames)")
+    g.add_argument("--seconds", type=float, help="time-bound run instead, for sustained throughput")
+    t.add_argument("--max-input-frames", type=int, default=60, help="frames loaded into memory (default 60)")
+    t.add_argument("--fps", type=float, default=30, help="capture rate the frames stand for (eeye's smoothing)")
+    t.add_argument("--log-every", type=int, default=100)
+    t.add_argument("--thermal-interval", type=float, default=1.0)
+    t.add_argument("--cooldown-temp", type=float, help="before each method, wait until the SoC is this cool (C)")
+    t.add_argument("--cooldown-max", type=float, default=300, help="longest cooldown wait (s, default 300)")
+    t.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
+    t.set_defaults(func=cmd_time)
+    a = ap.parse_args(argv)
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

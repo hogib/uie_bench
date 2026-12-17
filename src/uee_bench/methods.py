@@ -1,0 +1,73 @@
+"""The classical enhancers timed in Python: each is OpenCV's compiled code on a BGR frame.
+
+The Python call overhead is a few microseconds against milliseconds of work at 720p. Each method's colour-space
+conversions are part of the method and part of its time. State (a CLAHE object) is built once, outside the timed call,
+as a deployed program would hold it.
+
+eeye's correction is not here. It runs in C on its own YUV 4:2:2 format (native/ee_vis), and the harness calls it
+through `uee_bench.eeye`.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import cv2
+import numpy as np
+
+Method = Callable[[np.ndarray], np.ndarray]
+
+
+def _raw() -> Method:
+    # The reference: a copy, so the "do nothing" entry pays for one frame of memory traffic.
+    return lambda bgr: bgr.copy()
+
+
+def _he() -> Method:
+    def he(bgr: np.ndarray) -> np.ndarray:
+        ycc = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
+        ycc[:, :, 0] = cv2.equalizeHist(ycc[:, :, 0])
+        return cv2.cvtColor(ycc, cv2.COLOR_YCrCb2BGR)
+
+    return he
+
+
+def _clahe(clip: float = 2.0, tiles: tuple[int, int] = (8, 8)) -> Method:
+    eq = cv2.createCLAHE(clipLimit=clip, tileGridSize=tiles)
+
+    def clahe(bgr: np.ndarray) -> np.ndarray:
+        lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+        lab[:, :, 0] = eq.apply(lab[:, :, 0])
+        return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+    return clahe
+
+
+def _grayworld() -> Method:
+    wb = cv2.xphoto.createGrayworldWB()
+    return lambda bgr: wb.balanceWhite(bgr)
+
+
+def _grayworld_clahe() -> Method:
+    gw, cl = _grayworld(), _clahe()
+    return lambda bgr: cl(gw(bgr))
+
+
+FACTORIES: dict[str, Callable[[], Method]] = {
+    "raw": _raw,
+    "he": _he,
+    "clahe": _clahe,
+    "grayworld": _grayworld,
+    "grayworld-clahe": _grayworld_clahe,
+}
+
+# Methods run by the native runner, not in Python.
+NATIVE = ("eeye", "eeye-still")
+
+ALL = tuple(FACTORIES) + NATIVE
+
+
+def make(name: str) -> Method:
+    try:
+        return FACTORIES[name]()
+    except KeyError:
+        raise ValueError(f"unknown Python method {name!r}; known: {', '.join(FACTORIES)}") from None
