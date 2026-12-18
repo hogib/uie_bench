@@ -245,6 +245,58 @@ def cmd_warp(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_enhance(a: argparse.Namespace) -> int:
+    """One method over a whole image sequence, written as OUT/images/ under the input's file names."""
+    from .enhance import enhance_sequence, list_images
+
+    out = Path(a.out)
+    if out.exists() and any(out.iterdir()):
+        print(f"uie-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
+        return 2
+    files = list_images(Path(a.input), a.max_frames)
+    if not files:
+        print(f"uie-bench: no images in {a.input}", file=sys.stderr)
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log(out / "run.log")
+    print(f"uie-bench: progress log: {out / 'run.log'}", file=sys.stderr)
+    cv2.setNumThreads(a.threads)
+    ee_vis = Path(a.ee_vis)
+    record = {
+        "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "argv": sys.argv,
+        "args": vars(a) | {"func": None},
+        "code": envinfo.code_version(),
+        "machine": envinfo.machine(),
+        "software": envinfo.software(),
+        "native": envinfo.native_build(ee_vis) if a.method in methods.NATIVE else None,
+        "frames": len(files),
+        "first": files[0].name,
+        "last": files[-1].name,
+    }
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    if record["code"]["dirty"]:
+        log("warning: uncommitted changes in uie_bench; the run record lists them")
+    log(f"{a.method}: {len(files)} frames from {a.input} at {a.fps:g} fps")
+    if a.hash_inputs:
+        record["sha256"] = {f.name: sha256_file(f) for f in files}
+        log("input hashes recorded")
+    tmp = out / "images.tmp"
+    tmp.mkdir()
+    t0 = time.monotonic()
+    n = enhance_sequence(files, tmp, a.method, fps=a.fps, threads=a.threads, ee_vis=ee_vis, log=log)
+    if n != len(files) or len(list(tmp.iterdir())) != len(files):
+        log(f"wrote {len(list(tmp.iterdir()))} files for {len(files)} frames")
+        return 1
+    tmp.rename(out / "images")
+    record["wall_s"] = round(time.monotonic() - t0, 1)
+    record["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    (out / "DONE").write_text(record["finished_utc"] + "\n")
+    log(f"all done: {n} frames in {record['wall_s']} s -> {out / 'images'}")
+    return 0
+
+
 def cmd_vo_settings(a: argparse.Namespace) -> int:
     from . import vo
 
@@ -315,6 +367,17 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--threads", type=int, default=2)
     w.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
     w.set_defaults(func=cmd_warp)
+
+    e = sub.add_parser("enhance", help="one method over a whole image sequence, to disk (input for VO runs)")
+    e.add_argument("--input", required=True, help="a folder of images, in name order")
+    e.add_argument("--out", required=True, help="a new or empty directory; frames go to OUT/images/")
+    e.add_argument("--method", required=True, type=methods.check)
+    e.add_argument("--fps", type=float, required=True, help="the sequence's frame rate (eeye's smoothing)")
+    e.add_argument("--threads", type=int, default=1)
+    e.add_argument("--max-frames", type=int, help="only the first N (for tests)")
+    e.add_argument("--hash-inputs", action="store_true", help="record each input file's sha256 in run.json")
+    e.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
+    e.set_defaults(func=cmd_enhance)
 
     s = sub.add_parser("vo-settings", help="ORB-SLAM3 monocular settings from a Kalibr camera file (AQUALOC)")
     s.add_argument("--calib", required=True, help="e.g. harbor_calibration_files/harbor_camera_calib.yaml")
