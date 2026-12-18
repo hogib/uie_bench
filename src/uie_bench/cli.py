@@ -245,6 +245,31 @@ def cmd_warp(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_vo_settings(a: argparse.Namespace) -> int:
+    from . import vo
+
+    cam = vo.read_kalibr_camera(a.calib)
+    text = vo.orbslam3_settings(cam, a.fps, source=str(a.calib))
+    out = Path(a.out)
+    if out.exists():
+        print(f"uie-bench: {out} exists; choose a new --out", file=sys.stderr)
+        return 2
+    out.write_text(text)
+    print(f"uie-bench: wrote {out}", file=sys.stderr)
+    return 0
+
+
+def cmd_vo_score(a: argparse.Namespace) -> int:
+    from . import vo
+
+    if not (Path(a.run) / "DONE").exists():
+        print(f"uie-bench: {a.run} has no DONE marker; the run did not finish", file=sys.stderr)
+        return 1
+    res = vo.write_score(a.run, a.gt, a.csv)
+    print(json.dumps(res, indent=1))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="uie-bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -290,6 +315,18 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--threads", type=int, default=2)
     w.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
     w.set_defaults(func=cmd_warp)
+
+    s = sub.add_parser("vo-settings", help="ORB-SLAM3 monocular settings from a Kalibr camera file (AQUALOC)")
+    s.add_argument("--calib", required=True, help="e.g. harbor_calibration_files/harbor_camera_calib.yaml")
+    s.add_argument("--fps", type=float, required=True, help="the sequence's frame rate")
+    s.add_argument("--out", required=True, help="the settings YAML to write (must not exist)")
+    s.set_defaults(func=cmd_vo_settings)
+
+    v = sub.add_parser("vo-score", help="ATE (Sim(3)-aligned) and coverage of a mono_folder run")
+    v.add_argument("--run", required=True, help="a mono_folder output directory")
+    v.add_argument("--gt", required=True, help="AQUALOC new_*_colmap_traj_sequence_NN.txt")
+    v.add_argument("--csv", required=True, help="the sequence's image CSV (maps frame index to timestamp)")
+    v.set_defaults(func=cmd_vo_score)
     a = ap.parse_args(argv)
     return a.func(a)
 
