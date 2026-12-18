@@ -157,10 +157,72 @@ def tracking_states(frames_csv: str | Path) -> dict:
     return {"frames": n, "states": counts}
 
 
-def score_run(run: str | Path, gt_txt: str | Path, img_csv: str | Path) -> dict:
+def tracking_episodes(frames_csv: str | Path) -> dict:
+    """Losses and restarts, from the state sequence in frames.csv.
+
+    lost_episodes: entries into RECENTLY_LOST or LOST from a tracking state (OK, OK_KLT).
+    new_maps: entries into NO_IMAGES_YET after the first frame; ORB-SLAM3's Atlas starts a new map that way once a
+    loss lasts too long. maps = 1 + new_maps (maps can later be merged; see the console log).
+    """
+    tracking, lost = {2, 5}, {3, 4}
+    prev = None
+    lost_n = new_maps = 0
+    with open(frames_csv) as f:
+        for i, row in enumerate(csv.DictReader(f)):
+            s = int(row["state"])
+            if s in lost and prev in tracking:
+                lost_n += 1
+            if s == 0 and i > 0 and prev != 0:
+                new_maps += 1
+            prev = s
+    return {"lost_episodes": lost_n, "new_maps": new_maps, "maps": 1 + new_maps}
+
+
+def console_events(log: str | Path) -> dict:
+    """Map merges and loop closures ORB-SLAM3 printed to the console (mono_folder's stdout, the run's .log)."""
+    text = Path(log).read_text(errors="replace")
+    return {"merges": len(re.findall(r"^Merge finished", text, re.M)),
+            "merges_detected": len(re.findall(r"^\*Merge detected", text, re.M)),
+            "loops_detected": len(re.findall(r"^\*Loop detected", text, re.M))}
+
+
+def path_ratios(t_gt: np.ndarray, p_gt: np.ndarray, p_est_aligned: np.ndarray, window_ns: float = 15e9,
+                max_step_ns: float = 0.6e9, min_gt_path_m: float = 0.5) -> list[dict]:
+    """Estimated against true path length in consecutive windows of the matched poses (aligned estimate).
+
+    A tracker that reports OK while its pose stops following the camera (a scale collapse) keeps ATE coverage
+    and tracking rate high; its path in the windows after the failure is a small fraction of the truth. Steps
+    across a gap in the ground truth (longer than max_step_ns) are not counted; windows where the camera moved less
+    than min_gt_path_m are skipped, as the ratio of two short paths is mostly noise.
+    """
+    order = np.argsort(t_gt)
+    t, g, e = t_gt[order], p_gt[order], p_est_aligned[order]
+    out = []
+    if len(t) < 2:
+        return out
+    step_ok = np.diff(t) <= max_step_ns
+    dg = np.linalg.norm(np.diff(g, axis=0), axis=1)
+    de = np.linalg.norm(np.diff(e, axis=0), axis=1)
+    win = ((t[1:] - t[0]) // window_ns).astype(int)
+    for w in np.unique(win):
+        m = (win == w) & step_ok
+        lg, le = float(dg[m].sum()), float(de[m].sum())
+        if lg >= min_gt_path_m:
+            out.append({"start_s": float(w * window_ns / 1e9), "gt_path_m": lg, "est_path_m": le,
+                        "ratio": le / lg})
+    return out
+
+
+# Windows whose path ratio falls outside this range are counted as off: the pose was not following the camera.
+PATH_RATIO_OK = (0.5, 2.0)
+
+
+def score_run(run: str | Path, gt_txt: str | Path, img_csv: str | Path, log: str | Path | None = None) -> dict:
     """ATE RMSE after Sim(3) alignment, over the ground-truth poses the run's (largest-map) trajectory covers.
 
-    ATE alone flatters a run that tracked only a short stretch, so coverage is always reported with it.
+    ATE alone flatters a run that tracked only a short stretch, so coverage is always reported with it; tracking
+    rate alone flatters a run that kept "tracking" with a wrong pose, so the path-length ratio per 15 s window is
+    reported too. `log` is the run's console output (default: <run>.log next to the run folder, if present).
     """
     run = Path(run)
     t_gt, p_gt = load_ground_truth(gt_txt, img_csv)
@@ -178,21 +240,36 @@ def score_run(run: str | Path, gt_txt: str | Path, img_csv: str | Path) -> dict:
         res["frames"] = st["frames"]
         res["states"] = st["states"]
         res["ok_fraction"] = st["states"]["ok"] / st["frames"] if st["frames"] else float("nan")
+        res |= tracking_episodes(run / "frames.csv")
+    log = Path(log) if log is not None else run.parent / (run.name + ".log")
+    res["console_log"] = str(log) if log.exists() else None
+    res |= console_events(log) if log.exists() else {"merges": None, "merges_detected": None,
+                                                      "loops_detected": None}
     if len(gi) >= 3:
         s, r, t = umeyama(p_est[ei], p_gt[gi])
-        err = np.linalg.norm(p_gt[gi] - (s * (r @ p_est[ei].T).T + t), axis=1)
+        aligned = s * (r @ p_est[ei].T).T + t
+        err = np.linalg.norm(p_gt[gi] - aligned, axis=1)
         covered = p_gt[np.sort(gi)]
         path = float(np.linalg.norm(np.diff(covered, axis=0), axis=1).sum())
+        wins = path_ratios(t_gt[gi], p_gt[gi], aligned)
+        ratios = [w["ratio"] for w in wins]
+        lo, hi = PATH_RATIO_OK
         res |= {"ate_rmse_m": float(np.sqrt((err ** 2).mean())), "ate_median_m": float(np.median(err)),
                 "sim3_scale": s, "covered_path_m": path,
-                "ate_rmse_pct_of_path": float(100 * np.sqrt((err ** 2).mean()) / path) if path > 0 else None}
+                "ate_rmse_pct_of_path": float(100 * np.sqrt((err ** 2).mean()) / path) if path > 0 else None,
+                "path_windows": len(wins),
+                "path_windows_off": sum(not lo <= x <= hi for x in ratios),
+                "path_ratio_min": min(ratios) if ratios else None,
+                "path_ratio_max": max(ratios) if ratios else None,
+                "path_ratio_windows": wins}
     else:
         res |= {"ate_rmse_m": None, "ate_median_m": None, "sim3_scale": None, "covered_path_m": 0.0,
-                "ate_rmse_pct_of_path": None}
+                "ate_rmse_pct_of_path": None, "path_windows": 0, "path_windows_off": None,
+                "path_ratio_min": None, "path_ratio_max": None, "path_ratio_windows": []}
     return res
 
 
-def write_score(run: str | Path, gt_txt: str | Path, img_csv: str | Path) -> dict:
-    res = score_run(run, gt_txt, img_csv)
+def write_score(run: str | Path, gt_txt: str | Path, img_csv: str | Path, log: str | Path | None = None) -> dict:
+    res = score_run(run, gt_txt, img_csv, log)
     (Path(run) / "score.json").write_text(json.dumps(res, indent=1) + "\n")
     return res

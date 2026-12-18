@@ -317,7 +317,7 @@ def cmd_vo_score(a: argparse.Namespace) -> int:
     if not (Path(a.run) / "DONE").exists():
         print(f"uie-bench: {a.run} has no DONE marker; the run did not finish", file=sys.stderr)
         return 1
-    res = vo.write_score(a.run, a.gt, a.csv)
+    res = vo.write_score(a.run, a.gt, a.csv, a.log)
     print(json.dumps(res, indent=1))
     return 0
 
@@ -389,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--run", required=True, help="a mono_folder output directory")
     v.add_argument("--gt", required=True, help="AQUALOC new_*_colmap_traj_sequence_NN.txt")
     v.add_argument("--csv", required=True, help="the sequence's image CSV (maps frame index to timestamp)")
+    v.add_argument("--log", help="the run's console output, for map merges (default: RUN.log, if present)")
     v.set_defaults(func=cmd_vo_score)
     a = ap.parse_args(argv)
     return a.func(a)

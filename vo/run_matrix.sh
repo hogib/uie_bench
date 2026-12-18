@@ -57,11 +57,15 @@ one() {
   if [[ -e $out ]]; then echo "$(date +%T) FAIL $out exists without DONE; not overwritten" >>"$log"; return 1; fi
   echo "$(date +%T) start h$s-$m-r$r" >>"$log"
   local t0=$SECONDS
-  if nice -n 19 "$runner" --vocab "$vocab" --settings "$settings" --csv "$csv" --images "$imgs" --out "$out" \
-       >"$out.log" 2>&1 </dev/null; then
+  local rc=0
+  nice -n 19 "$runner" --vocab "$vocab" --settings "$settings" --csv "$csv" --images "$imgs" --out "$out" \
+    >"$out.log" 2>&1 </dev/null || rc=$?
+  if [[ $rc == 0 ]]; then
     echo "$(date +%T) done  h$s-$m-r$r in $((SECONDS - t0)) s" >>"$log"
   else
-    echo "$(date +%T) FAIL  h$s-$m-r$r (status $?), see $out.log" >>"$log"
+    # 134 is SIGABRT: ORB-SLAM3 aborts on some numerical failures (a NaN rotation in Sophus). A crash is a result
+    # of the run, recorded as such; the folder is kept and not overwritten.
+    echo "$(date +%T) FAIL  h$s-$m-r$r (status $rc), see $out.log" >>"$log"
     return 1
   fi
 }

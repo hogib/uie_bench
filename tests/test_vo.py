@@ -101,3 +101,44 @@ def test_vo_score_refuses_an_unfinished_run(tmp_path):
     (tmp_path / "run" / "DONE").write_text("ok\n")
     assert cli.main(["vo-score", "--run", str(tmp_path / "run"), "--gt", str(gt), "--csv", str(csv_p)]) == 0
     assert json.loads((tmp_path / "run" / "score.json").read_text())["matched"] == 0
+
+
+def _frames_csv(path, states):
+    path.write_text("index,timestamp_ns,state,track_ms\n" + "".join(f"{i},{i},{s},5.0\n" for i, s in enumerate(states)))
+
+
+def test_tracking_episodes_count_losses_and_new_maps(tmp_path):
+    # init, track, lost (new map), re-init, track, a short loss that recovers, track
+    _frames_csv(tmp_path / "frames.csv", [1, 1, 2, 2, 3, 3, 0, 1, 1, 2, 2, 3, 2, 2])
+    assert vo.tracking_episodes(tmp_path / "frames.csv") == {"lost_episodes": 2, "new_maps": 1, "maps": 2}
+
+
+def test_console_events_count_merges_and_loops(tmp_path):
+    log = tmp_path / "run.log"
+    log.write_text("Creation of new map with id: 1\n*Merge detected\nstuff\nMerge finished!\n*Loop detected\n")
+    assert vo.console_events(log) == {"merges": 1, "merges_detected": 1, "loops_detected": 1}
+
+
+def test_path_ratios_flag_a_pose_that_stops_following_the_camera():
+    t = (np.arange(240) * 0.25e9).astype(np.int64)  # 60 s of poses every 0.25 s
+    g = np.c_[0.1 * np.arange(240), np.zeros(240), np.zeros(240)]  # 0.4 m/s in a straight line
+    good = vo.path_ratios(t, g, g.copy())
+    assert len(good) == 4 and all(w["ratio"] == pytest.approx(1.0) for w in good)
+    frozen = g.copy()
+    frozen[120:] = frozen[119] + 1e-4 * np.arange(120)[:, None]  # "tracking" on, but the pose barely moves
+    r = [w["ratio"] for w in vo.path_ratios(t, g, frozen)]
+    assert r[0] == pytest.approx(1.0) and r[1] == pytest.approx(1.0) and max(r[2:]) < 0.01
+    gap = vo.path_ratios(np.r_[t[:100], t[140:]], np.r_[g[:100], g[140:]], np.r_[g[:100], g[140:]])
+    assert all(w["ratio"] == pytest.approx(1.0) for w in gap)  # the step across a ground-truth gap is not counted
+
+
+def test_score_run_reads_the_console_log_next_to_the_run(tmp_path):
+    ts, idx, pos, csv_p, gt = _write_seq(tmp_path)
+    run = tmp_path / "run"
+    run.mkdir()
+    np.savetxt(run / "trajectory.txt", np.c_[ts[idx].astype(float), pos, np.tile([0, 0, 0, 1.0], (len(idx), 1))])
+    _frames_csv(run / "frames.csv", [1] + [2] * 39)
+    assert vo.score_run(run, gt, csv_p)["merges"] is None
+    (tmp_path / "run.log").write_text("*Merge detected\nMerge finished!\n")
+    res = vo.score_run(run, gt, csv_p)
+    assert res["merges"] == 1 and res["maps"] == 1 and res["lost_episodes"] == 0
