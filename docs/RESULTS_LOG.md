@@ -73,5 +73,24 @@ for 600-frame runs; temperature after CLAHE 51.6 °C against 65.7 °C bare; the 
 the difference being cooldown waits. Cooled latency (4 sets) and sustained runs: `runs/2026-12-18-cooled.sh` on
 the Pi, log `runs/2026-12-18-cooled.log`.
 
+**Cooled sustained runs** (`runs/2026-12-18-sustained-cooled`, finished 23:15; `get_throttled` still `0x0` at the
+end, so no throttle or soft-limit event since the reboot). Rate in the last minute against the first 30 s, peak
+temperature:
+
+| Method | fps (wall, `summary.json`) | Rate change | Peak |
+|---|---|---|---|
+| raw (copy) | 930 | 0 % | 57 °C |
+| HE | 121 | 0 % (bare: −7 %, 84 °C) | 69 °C |
+| CLAHE | 67.0 | −1.5 %, after ~480 s, clock at 1800 MHz | 73 °C |
+| grey-world | 354 | 0 % | 59 °C |
+| grey-world + CLAHE | 56.6 | 0 % | 63 °C, then falling to 54 °C from ~200 s under the same load (unexplained) |
+| eeye | 358 | 0 % | 59 °C |
+| MobileIE@256 | 13.2 | 0 % | 55 °C |
+| FUnIE-GAN@256 | 2.9 | 0 % | 59 °C |
+
+With the fan nothing throttles in 10 minutes and the hottest method (CLAHE) stays 7 °C under the soft limit. The bare
+board's early 3 % HE step at 80 s does not occur with the fan, and the clock was at 1800 MHz then, so it is thermal
+but not a clock cap; cause not established. Figure: `runs/2026-12-18-sustained-bare-vs-cooled.png`.
+
 Figure script: `scripts/fig_sustained.py` (frame rate relative to the first 30 s and SoC temperature, per method,
 one line per condition).

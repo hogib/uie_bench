@@ -5,8 +5,8 @@ usage: uv run --group plot python scripts/fig_sustained.py OUT.(png|pdf) LABEL=R
 
 Each RUN_DIR is a `uie-bench time --seconds` output: METHOD/per_frame.csv (iter, frame, ms, t_s from the start of
 the timed loop) and METHOD/thermal.csv (t_s from the sampler start, which precedes the ~2 s warm-up; the offset is
-left in, it is small against 600 s). Frame rate is counted in 10 s bins and shown relative to the run's first 30 s,
-so methods 100x apart in speed share one axis. The table goes to stdout.
+left in, it is small against 600 s). Frame rate is 1000 / mean per-frame ms in 10 s bins (counting frames per bin
+quantises a 3 fps method by 3 %), shown relative to the run's first 30 s, so methods 100x apart share one axis. The table goes to stdout.
 
 Throttle flags: vcgencmd get_throttled, polled every few seconds. Bits 0-3 are the current state (under-voltage,
 frequency capped, throttled, soft temperature limit); bits 16-19 the same since boot.
@@ -35,26 +35,31 @@ BIN_S, BASE_S, SOFT_LIMIT_C = 10.0, 30.0, 80.0
 
 def load(method_dir: Path) -> dict:
     with open(method_dir / "per_frame.csv") as f:
-        t = np.array([float(r["t_s"]) for r in csv.DictReader(f)])
+        rows = list(csv.DictReader(f))
+    t = np.array([float(r["t_s"]) for r in rows])
+    ms = np.array([float(r["ms"]) for r in rows])
     with open(method_dir / "thermal.csv") as f:
         th = list(csv.DictReader(f))
     tt = np.array([float(r["t_s"]) for r in th])
     temp = np.array([float(r["temp_c"]) if r["temp_c"] else np.nan for r in th])
     vc = [(float(r["t_s"]), int(r["throttled"], 16), float(r["arm_mhz"]) if r["arm_mhz"] else np.nan)
           for r in th if r.get("throttled")]
-    return {"t": t, "tt": tt, "temp": temp, "vc": vc}
+    return {"t": t, "ms": ms, "tt": tt, "temp": temp, "vc": vc}
 
 
 def stats(d: dict) -> dict:
-    t = d["t"]
+    t, ms = d["t"], d["ms"]
     dur = t[-1]
     edges = np.arange(0, dur + BIN_S, BIN_S)
-    n, _ = np.histogram(t, edges)
-    full = edges[1:] <= dur  # drop the last, partial bin
-    fps = n[full] / BIN_S
-    centers = (edges[:-1] + BIN_S / 2)[full]
-    base = np.sum(t < BASE_S) / BASE_S
-    last = np.sum(t > dur - 60) / 60
+    centers, fps = [], []
+    for a, b in zip(edges[:-1], edges[1:]):
+        sel = (t >= a) & (t < b)
+        if b <= dur and sel.any():
+            centers.append((a + b) / 2)
+            fps.append(1000 / ms[sel].mean())
+    centers, fps = np.array(centers), np.array(fps)
+    base = 1000 / ms[t < BASE_S].mean()
+    last = 1000 / ms[t > dur - 60].mean()
     vc = [(ts, f, m) for ts, f, m in d["vc"] if ts > 5]  # skip the sample taken before the governor ramped up
     soft = [ts for ts, f, _ in vc if f & 0x8]
     thr = [ts for ts, f, _ in vc if f & 0x6]
@@ -79,8 +84,14 @@ def main(argv: list[str]) -> int:
 
     cols = min(4, len(methods))
     rows = -(-len(methods) // cols)
-    fig, ax = plt.subplots(2 * rows, cols, figsize=(3.0 * cols, 3.6 * rows), sharex=True, squeeze=False,
-                           gridspec_kw=dict(height_ratios=[1, 1] * rows, hspace=0.12, wspace=0.28))
+    # Each method is a pair of panels (rate over temperature); a thin blank row separates the pairs so a title never
+    # sits on the panel above it.
+    fig, ax3 = plt.subplots(3 * rows - 1, cols, figsize=(3.0 * cols, 3.9 * rows), sharex=True, squeeze=False,
+                            gridspec_kw=dict(height_ratios=([1, 1, 0.28] * rows)[:-1], hspace=0.12, wspace=0.28))
+    for r in range(1, rows):
+        for a in ax3[3 * r - 1]:
+            a.axis("off")
+    ax = np.array([ax3[i] for i in range(3 * rows - 1) if i % 3 != 2])
     print(f"{'method':20s} {'condition':14s} {'fps 0-30s':>9s} {'fps last60':>10s} {'drop %':>6s} "
           f"{'max C':>6s} {'soft lim from':>13s} {'soft share':>10s} {'capped from':>11s} {'min MHz':>7s}")
     for k, m in enumerate(methods):
