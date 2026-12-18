@@ -157,7 +157,7 @@ for anything we tune. AQUALOC harbour 02, 03 and 05–07 were not used there and
 | UVEB test | video, test | pseudo-GT | Native 2K–4K, downsample to 720p; UVEMamba and UVE-LUT use subsets |
 | UVMulti | video, test | UVEB-style refs + depth *(agent)* | 100 ROV videos at native 1280×720 *(agent)*; strong candidate |
 | MVK subset | video, test, no reference | none | 1,379 moving-camera dive videos, 720p–4K, 30 fps, about 30 s each; temporal and no-reference only |
-| Brackish | video, dev | none | Fixed camera, so warping error mostly measures global flicker |
+| Brackish | video, dev; **supporting row only** (2026-12-18) | none | Fixed camera, so warping error mostly measures global flicker. Kept because it is the only colour video; AQUALOC harbour is the headline video set |
 | AQUALOC harbour | VO + video; dev 01, 04; **test** 02, 03, 05–07 | COLMAP SfM baseline, one pose every 5 frames | **Monochrome**, 640×512, 20 Hz; luminance methods only. Shi 2026 reports ATE for VINS-Fusion, Super-VINS and ORB-SLAM3 on ten sequences, so baselines exist |
 | FLSea / VAROS / Tank | VO, colour | Metashape / synthetic exact / fiducial *(agent)* | Pick one colour set with an external reference |
 
