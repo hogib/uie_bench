@@ -73,7 +73,15 @@ for 600-frame runs; temperature after CLAHE 51.6 °C against 65.7 °C bare; the 
 the difference being cooldown waits. Cooled latency (4 sets) and sustained runs: `runs/2026-12-18-cooled.sh` on
 the Pi, log `runs/2026-12-18-cooled.log`.
 
-**Cooled sustained runs** (`runs/2026-12-18-sustained-cooled`, finished 23:15; `get_throttled` still `0x0` at the
+**Correction (2026-12-19): the fan was miswired from fitting until about 22:37.** The user moved the red lead to
+pin 4 (5 V) then; the temperature in the grey-world + CLAHE run fell from 61 to 54 °C from 170 s into it, under the
+same load. So these 2026-12-18 runs are **"heatsink, fan miswired"** (fan state unknown: off, or slow), not the cooled
+condition: all `2026-12-18-light-cooled*` and `2026-12-18-mobileie-cooled` latency runs, and the sustained raw, HE,
+CLAHE, grey-world and grey-world + CLAHE. Sustained eeye, MobileIE@256 and FUnIE-GAN@256 ran with the fan working.
+The affected runs are repeated with the fan on 5 V in `2026-12-19-*` (`runs/2026-12-19-cooled-rerun.sh` on the Pi,
+label `heatsink-fan-5v`). Idle temperature: 47 °C bare, 37–38 °C miswired, 33.6 °C with the fan on 5 V.
+
+**Cooled sustained runs, as first recorded** (`runs/2026-12-18-sustained-cooled`, finished 23:15; `get_throttled` still `0x0` at the
 end, so no throttle or soft-limit event since the reboot). Rate in the last minute against the first 30 s, peak
 temperature:
 
@@ -83,7 +91,7 @@ temperature:
 | HE | 121 | 0 % (bare: −7 %, 84 °C) | 69 °C |
 | CLAHE | 67.0 | −1.5 %, after ~480 s, clock at 1800 MHz | 73 °C |
 | grey-world | 354 | 0 % | 59 °C |
-| grey-world + CLAHE | 56.6 | 0 % | 63 °C, then falling to 54 °C from ~200 s under the same load (unexplained) |
+| grey-world + CLAHE | 56.6 | 0 % | 63 °C, then falling to 54 °C from ~200 s under the same load (the fan being rewired, see the correction above) |
 | eeye | 358 | 0 % | 59 °C |
 | MobileIE@256 | 13.2 | 0 % | 55 °C |
 | FUnIE-GAN@256 | 2.9 | 0 % | 59 °C |
@@ -91,6 +99,35 @@ temperature:
 With the fan nothing throttles in 10 minutes and the hottest method (CLAHE) stays 7 °C under the soft limit. The bare
 board's early 3 % HE step at 80 s does not occur with the fan, and the clock was at 1800 MHz then, so it is thermal
 but not a clock cap; cause not established. Figure: `runs/2026-12-18-sustained-bare-vs-cooled.png`.
+
+**Cooled sustained runs, fan on 5 V** (`runs/2026-12-19-sustained-cooled`, 00:45–01:35 on 2026-12-19, start at
+idle 33.6 °C; `get_throttled` `0x0` at the end). Raw, HE, CLAHE, grey-world and grey-world + CLAHE are from this
+rerun; eeye, MobileIE@256 and FUnIE-GAN@256 from 2026-12-18, which ran with the fan working.
+
+| Method | fps (wall, `summary.json`) | Rate change, last 60 s vs first 30 s | Peak, 5 V | Peak, miswired | Peak, bare |
+|---|---|---|---|---|---|
+| raw (copy) | 928 | 0 % | 47 °C | 57 °C | 64 °C |
+| HE | 121.5 | 0 % (bare: −7 %) | 54 °C | 69 °C | 84 °C |
+| CLAHE | 66.4 | 0 % | 58 °C | 73 °C | – |
+| grey-world | 354 | 0 % | 51 °C | 59 °C | – |
+| grey-world + CLAHE | 56.4 | 0 % | 57 °C | 63 °C | – |
+| eeye | 358 | 0 % | 59 °C | – | – |
+| MobileIE@256 | 13.2 | 0 % | 55 °C | – | – |
+| FUnIE-GAN@256 | 2.9 | 0 % | 59 °C | – | – |
+
+"0 %" is within ±0.5 %. With the fan on 5 V every method runs 10 minutes at 1800 MHz with no flag, and the hottest
+(eeye, FUnIE-GAN@256) peak about 21 °C under the soft limit. The miswired runs reached the same frame rates, so the
+2026-12-18 fps numbers stand; only their temperatures overstate the cooled condition. Raw starts at 47 °C and cools
+to 43 °C: the cooldown gate is 50 °C, above what the fan holds a copy loop at. Figure:
+`runs/2026-12-19-sustained-bare-vs-cooled.png` (bare = `2026-12-18-sustained-bare`; cooled = the five rerun methods
+plus the three 2026-12-18 ones, combined through a folder of symlinks, since the script takes one folder per
+condition).
+
+**Latency, fan on 5 V** (`2026-12-19-light-cooled{,-rep1..3}`, `-light-cooled-funiegan256{,-rep1..3}`,
+`-mobileie-cooled`). Median p50 over the four repetitions against bare (2026-12-17): within 1 % for every light
+method, MobileIE@256 76.4 vs 76.2 ms, MobileIE (full size) 870 vs 880 ms; FUnIE-GAN@256 347 vs 336 ms (+3 %, repetition
+p50s 340–354 vs 332–345 ms). The miswired runs agree with both within the same margins. As expected, cooling does not
+change short-run latency; it only matters for sustained load.
 
 Figure script: `scripts/fig_sustained.py` (frame rate relative to the first 30 s and SoC temperature, per method,
 one line per condition).

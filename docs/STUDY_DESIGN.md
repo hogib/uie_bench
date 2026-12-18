@@ -36,7 +36,8 @@ Do not claim "first Pi timing" or "first energy measurement".
   - 4 GB RAM; arm_freq 1800 MHz; Debian 13 (trixie), 64-bit kernel 6.18.
   - Governor `ondemand`.
   - `get_throttled=0x80000`: the soft temperature limit has been hit since boot, so cooling matters.
-  - **Cooling (2026-12-18):** bare board until 21:20, then a heatsink + fan fitted (model and fan pin to record).
+  - **Cooling (2026-12-18):** bare board until 21:20, then a heatsink + fan fitted (model to record); fan on pin 4 (5 V) since
+    ~22:37, miswired before that (`docs/RESULTS_LOG.md`).
     Bare-board latency runs (2026-12-17) stay valid as the bare condition; the bare board reaches the soft limit
     after 265 s of HE (`docs/RESULTS_LOG.md`). The paper's two conditions remain cooled and sealed box.
   - 3.5 GB of disk free.
