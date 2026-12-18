@@ -4,7 +4,10 @@
 // and enhanced runs: --images points at the folder holding that method's frames under the same names.
 //
 // Outputs in --out (which must not exist):
-//   frames.csv      one row per frame: index, timestamp_ns, tracking state after the frame, tracking time (ms)
+//   frames.csv      one row per frame: index, timestamp_ns, tracking state after the frame, tracking time (ms),
+//                   n_keys (ORB keypoints extracted), n_tracked (keypoints matched to a map point; while tracking is
+//                   OK, Tracking::Track has cleared the outliers, so these are the inliers of the pose estimate) and
+//                   grid_cells (how many of an 8x8 grid over the image hold at least one tracked keypoint: their spread)
 //   trajectory.txt  ORB-SLAM3's SaveTrajectoryEuRoC: every tracked frame of the largest map, "t_ns x y z qx qy qz qw",
 //                   camera-to-world, relative to that map's first keyframe
 //   keyframes.txt   the same for keyframes only
@@ -18,6 +21,7 @@
 
 #include <opencv2/imgcodecs.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -95,7 +99,7 @@ int main(int argc, char **argv) {
 
   fs::create_directories(out);
   std::ofstream frames(out / "frames.csv");
-  frames << "index,timestamp_ns,state,track_ms\n";
+  frames << "index,timestamp_ns,state,track_ms,n_keys,n_tracked,grid_cells\n";
 
   ORB_SLAM3::System slam(a["--vocab"], a["--settings"], ORB_SLAM3::System::MONOCULAR, /*bUseViewer=*/false);
 
@@ -115,7 +119,21 @@ int main(int argc, char **argv) {
     slam.TrackMonocular(im, t);
     const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     const int state = slam.GetTrackingState();
-    frames << i << "," << t_ns[i] << "," << state << "," << ms << "\n";
+    const std::vector<ORB_SLAM3::MapPoint *> mps = slam.GetTrackedMapPoints();
+    const std::vector<cv::KeyPoint> kps = slam.GetTrackedKeyPointsUn();
+    int n_tracked = 0;
+    bool cell[64] = {false};
+    for (size_t k = 0; k < mps.size() && k < kps.size(); ++k) {
+      if (!mps[k]) continue;
+      ++n_tracked;
+      const int gx = std::clamp(int(kps[k].pt.x * 8 / im.cols), 0, 7);
+      const int gy = std::clamp(int(kps[k].pt.y * 8 / im.rows), 0, 7);
+      cell[gy * 8 + gx] = true;
+    }
+    int grid_cells = 0;
+    for (bool c : cell) grid_cells += c;
+    frames << i << "," << t_ns[i] << "," << state << "," << ms << "," << kps.size() << "," << n_tracked << ","
+           << grid_cells << "\n";
     if (state >= -1 && state <= 5) counts[state + 1]++;
     track_ms_sum += ms;
     if (i % 500 == 0 || i + 1 == names.size())
