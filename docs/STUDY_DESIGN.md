@@ -36,6 +36,9 @@ Do not claim "first Pi timing" or "first energy measurement".
   - 4 GB RAM; arm_freq 1800 MHz; Debian 13 (trixie), 64-bit kernel 6.18.
   - Governor `ondemand`.
   - `get_throttled=0x80000`: the soft temperature limit has been hit since boot, so cooling matters.
+  - **Cooling (2026-12-18):** bare board until 21:20, then a heatsink + fan fitted (model and fan pin to record).
+    Bare-board latency runs (2026-12-17) stay valid as the bare condition; the bare board reaches the soft limit
+    after 265 s of HE (`docs/RESULTS_LOG.md`). The paper's two conditions remain cooled and sealed box.
   - 3.5 GB of disk free.
   - 4 user sessions were open at the time of checking; check whether others use the board during runs.
 - **No Pi 5 yet.** Pi 5 rows are deferred unless the vehicle's Pi 5 is available.
@@ -55,6 +58,11 @@ Do not claim "first Pi timing" or "first energy measurement".
   - Test sequences are held out like 3D TURBID: not opened, run or evaluated until the method freeze.
   - Prior use: the JOE manuscript evaluated eeye on the first 60 s of sequence 01, a development sequence; eeye was
     not tuned or trained on it. No test sequence has been used before.
+- **VO protocol for the test sequences (decided 2026-12-18):**
+  - 10 runs per sequence and method (the #04 silent-failure rate moved between 2/5 and 3/5 across batches of 5);
+  - an ORB-SLAM3 crash counts as a failed run and is not rerun;
+  - a path-length ratio window outside [0.5, 2] is off; a run with any window off is a silent failure;
+  - loop closing stays on, as shipped (it never fired on the development sequences).
 
 ## 1a. Conference scope: what goes in, and what is cut
 
@@ -181,6 +189,8 @@ for anything we tune. AQUALOC harbour 02, 03 and 05–07 were not used there and
 - **Downstream:**
   - ORB inlier count and ratio between frames k apart (k = 1, 3, 6);
   - VO: ATE RMSE and RPE after Sim(3) alignment, initialisation failures, tracking loss, loop closures;
+  - VO silent failures: path-length ratio per 15 s window, off outside [0.5, 2]; maps and merges from the console.
+    ATE is never reported without coverage and this check (`docs/RESULTS_LOG.md`, 2026-12-18);
   - 10 runs per sequence, following Shi 2026 (10 runs, min and max discarded).
 - **Cost:** ms/frame median and p99, sustained frames per second, J/frame, peak temperature, throttle events,
   resident memory.
