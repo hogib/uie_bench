@@ -1,6 +1,8 @@
 [project]
 name = "uie-bench"
 version = "0.1.0"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Underwater image enhancement on an embedded CPU: timed, thermally logged and scored"
 readme = "README.md"
 authors = [
@@ -11,6 +13,7 @@ dependencies = [
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "opencv-contrib-python-headless>=5.1.0.95",
+    "scikit-image>=0.26.0",
 ]
 
 [project.scripts]

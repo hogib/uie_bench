@@ -90,3 +90,9 @@ uv run uie-bench time ... --method funiegan --method funiegan@256
 `native/vendor/electric-eye/` holds eeye's correction, copied unchanged from electric-eye (see `PROVENANCE.md`
 there). `ee_vis` output was checked byte-identical to electric-eye's own `bench/ee_run`: video and still modes, 1 and
 4 threads, 320×240 and 322×182.
+
+## Licence
+
+MIT (`LICENSE`). The vendored electric-eye files in `native/vendor/electric-eye/` carry their own MIT licence.
+Datasets are not part of this repository and keep their own terms (UIEB, for instance, is for non-commercial
+academic use only).
