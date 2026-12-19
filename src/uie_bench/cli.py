@@ -297,6 +297,128 @@ def cmd_enhance(a: argparse.Namespace) -> int:
     return 0
 
 
+def _read_pairs(path: Path) -> list[dict]:
+    """id,scene,degraded,reference rows; relative paths are taken from the CSV's folder."""
+    import csv
+
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    need = {"id", "scene", "degraded", "reference"}
+    if not rows or not need <= set(rows[0]):
+        raise ValueError(f"{path}: need a header with {', '.join(sorted(need))} and at least one row")
+    for r in rows:
+        for k in ("degraded", "reference"):
+            p = Path(r[k])
+            r[k] = p if p.is_absolute() else path.parent / p
+    if len({r["id"] for r in rows}) != len(rows):
+        raise ValueError(f"{path}: ids are not unique")
+    return rows
+
+
+def _eeye_still_image(bgr, workdir: Path, ee_vis: Path, still: bool):
+    """eeye on one image. 4:2:2 needs an even width: an odd one gets its last column repeated, cut off after."""
+    from .eeye import enhance as ee_enhance
+
+    odd = bgr.shape[1] % 2
+    img = cv2.copyMakeBorder(bgr, 0, 0, 0, 1, cv2.BORDER_REPLICATE) if odd else bgr
+    out = ee_enhance([img], workdir, still=still, ee_vis=ee_vis)[0]
+    for f in ("ee_in.yuv", "ee_out.yuv"):
+        (workdir / f).unlink(missing_ok=True)
+    return out[:, :-1] if odd else out
+
+
+def cmd_fullref(a: argparse.Namespace) -> int:
+    """Full-reference quality (SSIM, PSNR, CIEDE2000) of each method's output on image pairs."""
+    import csv
+
+    from . import fullref
+
+    out = Path(a.out)
+    if out.exists() and any(out.iterdir()):
+        print(f"uie-bench: {out} exists and is not empty; choose a new --out", file=sys.stderr)
+        return 2
+    pairs = _read_pairs(Path(a.pairs))
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log(out / "run.log")
+    print(f"uie-bench: progress log: {out / 'run.log'}", file=sys.stderr)
+    cv2.setNumThreads(a.threads)
+    ee_vis = Path(a.ee_vis)
+    meths = list(dict.fromkeys(["raw"] + a.method))  # raw always, first: "beats raw" needs it
+    record = {
+        "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "argv": sys.argv,
+        "args": vars(a) | {"func": None},
+        "code": envinfo.code_version(),
+        "machine": envinfo.machine(),
+        "software": envinfo.software(),
+        "native": envinfo.native_build(ee_vis) if any(m in methods.NATIVE for m in meths) else None,
+        "pairs_sha256": sha256_file(Path(a.pairs)),
+        "inputs": {},
+        "excluded": [],
+    }
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    if record["code"]["dirty"]:
+        log("warning: uncommitted changes in uie_bench; the run record lists them")
+    fns = {m: methods.make(m, a.threads) for m in meths if m not in methods.NATIVE}
+    keys = list(fullref.METRICS)
+    tmp = out / "per_image.csv.tmp"
+    f = open(tmp, "w", buffering=1, newline="")
+    w = csv.writer(f)
+    w.writerow(["id", "scene", "method", "height", "width"] + keys)
+    rows: list[dict] = []
+    t0 = time.monotonic()
+    for i, p in enumerate(pairs):
+        deg = cv2.imread(str(p["degraded"]), cv2.IMREAD_COLOR)
+        ref = cv2.imread(str(p["reference"]), cv2.IMREAD_COLOR)
+        reason = ("unreadable degraded image" if deg is None else "unreadable reference" if ref is None else
+                  f"size {deg.shape[1]}x{deg.shape[0]} against reference {ref.shape[1]}x{ref.shape[0]}"
+                  if deg.shape != ref.shape else None)
+        if reason:
+            record["excluded"].append({"id": p["id"], "reason": reason})
+            log(f"{p['id']}: excluded, {reason}")
+            continue
+        assert deg is not None and ref is not None
+        record["inputs"][p["id"]] = {"degraded": sha256_file(p["degraded"]), "reference": sha256_file(p["reference"])}
+        for m in meths:
+            if m in methods.NATIVE:
+                enh = _eeye_still_image(deg, out, ee_vis, still=m == "eeye-still")
+            else:
+                enh = fns[m](deg)
+            s = fullref.score(enh, ref)
+            row = {"id": p["id"], "scene": p["scene"], "method": m} | s
+            rows.append(row)
+            w.writerow([p["id"], p["scene"], m, deg.shape[0], deg.shape[1]] + [f"{s[k]:.6g}" for k in keys])
+            if a.save_images:
+                d = out / "images" / m
+                d.mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(d / f"{p['id']}.png"), enh)
+        if (i + 1) % a.log_every == 0 or i + 1 == len(pairs):
+            log(f"{i + 1}/{len(pairs)} pairs in {time.monotonic() - t0:.0f} s")
+    f.close()
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    if not rows:
+        log("nothing scored")
+        return 1
+    tmp.rename(out / "per_image.csv")
+    summary = fullref.summarise(rows, meths)
+    cols = list(dict.fromkeys(k for r in summary for k in r))
+    with open(out / "summary.csv", "w", newline="") as sf:
+        sw = csv.DictWriter(sf, fieldnames=cols)
+        sw.writeheader()
+        sw.writerows({k: (f"{v:.6g}" if isinstance(v, float) else v) for k, v in r.items()} for r in summary)
+    for r in summary:
+        if r["group"] == "all":
+            log(f"{r['method']}: n={r['n']}  SSIM {r['ssim_median']:.4f}  PSNR {r['psnr_median']:.2f} dB  "
+                f"CIEDE2000 {r['ciede2000_median']:.2f}"
+                + (f"  beats raw on {r['ssim_beats_raw']}/{r['psnr_beats_raw']}/{r['ciede2000_beats_raw']}"
+                   if r["method"] != "raw" else ""))
+    record["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    (out / "run.json").write_text(json.dumps(record, indent=1) + "\n")
+    (out / "DONE").write_text(record["finished_utc"] + "\n")
+    log(f"all done: {len(rows)} scores, {len(record['excluded'])} pairs excluded -> {out}")
+    return 0
+
+
 def cmd_vo_settings(a: argparse.Namespace) -> int:
     from . import vo
 
@@ -378,6 +500,17 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--hash-inputs", action="store_true", help="record each input file's sha256 in run.json")
     e.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
     e.set_defaults(func=cmd_enhance)
+
+    q = sub.add_parser("fullref", help="full-reference quality (SSIM, PSNR, CIEDE2000) on degraded/reference pairs")
+    q.add_argument("--pairs", required=True, help="CSV with id,scene,degraded,reference (paths may be relative to it)")
+    q.add_argument("--out", required=True, help="a new or empty directory for the results")
+    q.add_argument("--method", action="append", required=True, type=methods.check,
+                   help="repeat for several (raw is always scored, as the reference)")
+    q.add_argument("--threads", type=int, default=4)
+    q.add_argument("--save-images", action="store_true", help="write each output to OUT/images/METHOD/ID.png")
+    q.add_argument("--log-every", type=int, default=50)
+    q.add_argument("--ee-vis", default=str(DEFAULT_EE_VIS), help="the native runner (make -C native)")
+    q.set_defaults(func=cmd_fullref)
 
     s = sub.add_parser("vo-settings", help="ORB-SLAM3 monocular settings from a Kalibr camera file (AQUALOC)")
     s.add_argument("--calib", required=True, help="e.g. harbor_calibration_files/harbor_camera_calib.yaml")
