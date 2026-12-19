@@ -1,0 +1,31 @@
+%YAML:1.0
+# Written by uie_bench.vo from /home/oguzb/data/Archaeological_site_sequences/archaeo_calibration_files/archaeo_camera_calib.yaml.
+File.version: "1.0"
+Camera.type: "PinHole"
+Camera1.fx: 543.3327734182214
+Camera1.fy: 542.398772982566
+Camera1.cx: 489.02536042247897
+Camera1.cy: 305.38727712002805
+Camera1.k1: -0.1255945656257394
+Camera1.k2: 0.053221287232781606
+Camera1.p1: 9.94070021080493e-05
+Camera1.p2: 9.550660927242349e-05
+Camera.width: 968
+Camera.height: 608
+Camera.fps: 20
+Camera.RGB: 0
+ORBextractor.nFeatures: 1000
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+Viewer.KeyFrameSize: 0.05
+Viewer.KeyFrameLineWidth: 1.0
+Viewer.GraphLineWidth: 0.9
+Viewer.PointSize: 2.0
+Viewer.CameraSize: 0.08
+Viewer.CameraLineWidth: 3.0
+Viewer.ViewpointX: 0.0
+Viewer.ViewpointY: -0.7
+Viewer.ViewpointZ: -1.8
+Viewer.ViewpointF: 500.0

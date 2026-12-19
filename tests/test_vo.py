@@ -142,3 +142,41 @@ def test_score_run_reads_the_console_log_next_to_the_run(tmp_path):
     (tmp_path / "run.log").write_text("*Merge detected\nMerge finished!\n")
     res = vo.score_run(run, gt, csv_p)
     assert res["merges"] == 1 and res["maps"] == 1 and res["lost_episodes"] == 0
+
+
+def test_settings_for_the_archaeological_radtan_camera(tmp_path):
+    calib = tmp_path / "cam.yaml"
+    calib.write_text("""cam0:
+  cam_overlaps: []
+  camera_model: pinhole
+  distortion_coeffs: [-0.1255945656257394, 0.053221287232781606, 9.94070021080493e-05,
+    9.550660927242349e-05]
+  distortion_model: radtan
+  intrinsics: [543.3327734182214, 542.398772982566, 489.02536042247897, 305.38727712002805]
+  resolution: [968, 608]
+  rostopic: /camera/image_raw
+""")
+    text = vo.orbslam3_settings(vo.read_kalibr_camera(calib), 20)
+    assert 'Camera.type: "PinHole"' in text
+    assert "Camera1.p1: 9.94070021080493e-05" in text and "Camera1.p2: 9.550660927242349e-05" in text
+    assert "Camera1.k3" not in text and "Camera1.k4" not in text
+    assert "Camera.width: 968" in text and "Camera.height: 608" in text
+
+
+def test_other_distortion_models_are_refused(tmp_path):
+    calib = tmp_path / "cam.yaml"
+    calib.write_text("cam0:\n  camera_model: omni\n  distortion_model: radtan\n  intrinsics: [1, 1, 1, 1]\n"
+                     "  distortion_coeffs: [0, 0, 0, 0]\n  resolution: [10, 10]\n")
+    import pytest
+    with pytest.raises(ValueError):
+        vo.read_kalibr_camera(calib)
+
+
+def test_path_ratios_follow_the_reference_spacing():
+    # The archaeological reference has a pose every 20 frames (1 s at 20 fps): those steps are not gaps.
+    t = (np.arange(60) * 1e9).astype(np.int64)
+    g = np.c_[0.4 * np.arange(60), np.zeros(60), np.zeros(60)]
+    wins = vo.path_ratios(t, g, g.copy())
+    assert len(wins) == 4 and all(w["ratio"] == pytest.approx(1.0) for w in wins)
+    gap = vo.path_ratios(np.r_[t[:20], t[30:]], np.r_[g[:20], g[30:]], np.r_[g[:20], g[30:]])
+    assert sum(w["gt_path_m"] for w in gap) == pytest.approx(0.4 * 48)  # 19 + 29 steps; the 10 s jump is left out

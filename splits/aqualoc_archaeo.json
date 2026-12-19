@@ -1,0 +1,146 @@
+{
+  "dataset": "AQUALOC, archaeological sites (Ferrera et al. 2019), System B on the Perseo ROV, monochrome 968x608 at 20 fps",
+  "source": "http://www.lirmm.fr/aqualoc/",
+  "local_root": "~/data/Archaeological_site_sequences",
+  "archive": "~/data/Archaeological_site_sequences.zip (57 GB); only sequence 06's raw data, the ground truth and the calibration files are extracted",
+  "decided": "2026-12-19",
+  "decided_by": "H. Oguz Bolat",
+  "rule": "Second VO test site, under the protocol of docs/FREEZE.md section 3. Split by whole sequence. Dev 06 is used only to check that the pipeline runs end to end on this camera (settings, image format, scoring); nothing is tuned on it and it is not reported. Test sequences are not extracted, opened, run or evaluated until the method freeze is declared.",
+  "dev": [
+    "06"
+  ],
+  "test": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "07",
+    "08",
+    "09",
+    "10"
+  ],
+  "calibration_sha256": {
+    "archaeo_calibration_files/archaeo_camera_calib.yaml": "e8ce9ad65d82ae563c676689444abd210f81c362586473c5752ee5f9bf2c32e2"
+  },
+  "metadata_seen_before_split": "The zip's file list, the camera calibration file, and the new_archaeo_colmap_traj files of all ten (pose counts, path length). No frame of a test sequence was opened and no method was run.",
+  "known_issues": [
+    "Ground truth has one pose every 20 frames; its first column is the frame index (as a float), not time.",
+    "The zip trips unzip's overlapping-components check; extract with UNZIP_DISABLE_ZIPBOMB_DETECTION=TRUE.",
+    "Path length summed over the reference poses differs from the paper's Table 2 lengths (01: 63.4 against 32.4 m; 04: 134.0 against 18.1 m; others closer). Either the new_* files are a later release (as for the harbour) or Table 2 measures length differently; not investigated. The scoring compares estimated and reference path at the same reference times, so this does not bias the path-ratio check."
+  ],
+  "sequences": {
+    "01": {
+      "split": "test",
+      "site": "first (270 m)",
+      "paper_duration": "14'39\"",
+      "paper_length_m": 32.4,
+      "gt_poses": 875,
+      "gt_path_m": 63.4,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_01.txt": "df3026a3692a3017fd864d404b8c8cd5e8a687b2fe114534ed647d0690f27de1"
+      }
+    },
+    "02": {
+      "split": "test",
+      "site": "first (270 m)",
+      "paper_duration": "7'29\"",
+      "paper_length_m": 64.3,
+      "gt_poses": 445,
+      "gt_path_m": 41.4,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_02.txt": "1122b753372545966026df10f1899e751cdaa3359a6938be251cd8e22b6e4379"
+      }
+    },
+    "03": {
+      "split": "test",
+      "site": "first (270 m)",
+      "paper_duration": "5'16\"",
+      "paper_length_m": 10.7,
+      "gt_poses": 311,
+      "gt_path_m": 39.0,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_03.txt": "dba801368583702ba648cf29b0b1834195e4984b620da13fabf7d9f6ffa931f7"
+      }
+    },
+    "04": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "11'09\"",
+      "paper_length_m": 18.1,
+      "gt_poses": 552,
+      "gt_path_m": 134.0,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_04.txt": "7b6242a9046e5894143f39e2d60b98dcddfd33f8ff2a13d3157ba88ceda878d5"
+      }
+    },
+    "05": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "3'19\"",
+      "paper_length_m": 42.0,
+      "gt_poses": 183,
+      "gt_path_m": 34.8,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_05.txt": "87b97391a724d7aea851b750a43e7af33848925c74ec6e805d96284e43bc27e3"
+      }
+    },
+    "06": {
+      "split": "dev",
+      "site": "second (380 m)",
+      "paper_duration": "2'49\"",
+      "paper_length_m": 31.8,
+      "gt_poses": 166,
+      "gt_path_m": 39.2,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_06.txt": "6f99b914d2143ba8a8d46f00d9c6c9ac981405d4491891c080380c0679582fe8",
+        "archaeo_sequence_06/raw_data/img_sequence_6.csv": "4cb417cc2ad306f921c37edb0ec19c8117fd295d0d0aa099620a303e8d2af134"
+      },
+      "frames": 3385
+    },
+    "07": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "9'29\"",
+      "paper_length_m": 122.1,
+      "gt_poses": 528,
+      "gt_path_m": 131.0,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_07.txt": "883d8b9769bb838470ae22ddcc4aaba878dc88ad919832561f92322e51bebc36"
+      }
+    },
+    "08": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "7'49\"",
+      "paper_length_m": 41.2,
+      "gt_poses": 377,
+      "gt_path_m": 64.1,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_08.txt": "519d27750efd7e53c27a2bc3ff35bc9cf5c9fd2b888184eefea284bcfe8f2b6c"
+      }
+    },
+    "09": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "5'49\"",
+      "paper_length_m": 65.4,
+      "gt_poses": 316,
+      "gt_path_m": 81.5,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_09.txt": "b732a68ec354cb66d36b1a9f708d614c70e884d4c167f8940f9601cfce69ac17"
+      }
+    },
+    "10": {
+      "split": "test",
+      "site": "second (380 m)",
+      "paper_duration": "11'54\"",
+      "paper_length_m": 83.5,
+      "gt_poses": 693,
+      "gt_path_m": 136.0,
+      "files_sha256": {
+        "archaeo_groundtruth_files/new_archaeo_colmap_traj_sequence_10.txt": "29149375d1d052fda4daaca7fa244e0096256b2eda0b7e3131d6204e882a4655"
+      }
+    }
+  }
+}

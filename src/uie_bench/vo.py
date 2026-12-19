@@ -40,31 +40,37 @@ def read_kalibr_camera(path: str | Path) -> dict:
         "distortion": _list_field(text, "distortion_coeffs"),
         "resolution": [int(v) for v in _list_field(text, "resolution")],
     }
-    if cam["camera_model"] != "pinhole" or cam["distortion_model"] != "equidistant":
-        raise ValueError(f"expected pinhole/equidistant, got {cam['camera_model']}/{cam['distortion_model']}")
+    if cam["camera_model"] != "pinhole" or cam["distortion_model"] not in ("equidistant", "radtan"):
+        raise ValueError(f"expected pinhole/equidistant (AQUALOC harbour) or pinhole/radtan (archaeological), got "
+                         f"{cam['camera_model']}/{cam['distortion_model']}")
     if len(cam["intrinsics"]) != 4 or len(cam["distortion"]) != 4 or len(cam["resolution"]) != 2:
         raise ValueError("expected 4 intrinsics, 4 distortion coefficients and a 2-element resolution")
     return cam
 
 
 def orbslam3_settings(cam: dict, fps: float, orb: dict | None = None, source: str = "") -> str:
-    """ORB-SLAM3 (File.version 1.0) monocular settings: Kannala-Brandt, the model Kalibr calls equidistant."""
+    """ORB-SLAM3 (File.version 1.0) monocular settings. Kalibr's equidistant model is ORB-SLAM3's Kannala-Brandt
+    (k1..k4); its radtan model is ORB-SLAM3's pinhole with k1, k2, p1, p2."""
     o = ORB_DEFAULTS | (orb or {})
     fx, fy, cx, cy = cam["intrinsics"]
-    k1, k2, k3, k4 = cam["distortion"]
+    d = cam["distortion"]
     w, h = cam["resolution"]
+    if cam["distortion_model"] == "equidistant":
+        model = "KannalaBrandt8"
+        dist = dict(zip(("k1", "k2", "k3", "k4"), d))
+    else:
+        model = "PinHole"
+        dist = dict(zip(("k1", "k2", "p1", "p2"), d))
+    dist_lines = "\n".join(f"Camera1.{k}: {v!r}" for k, v in dist.items())
     return f"""%YAML:1.0
 # Written by uie_bench.vo from {source or 'a Kalibr camera file'}.
 File.version: "1.0"
-Camera.type: "KannalaBrandt8"
+Camera.type: "{model}"
 Camera1.fx: {fx!r}
 Camera1.fy: {fy!r}
 Camera1.cx: {cx!r}
 Camera1.cy: {cy!r}
-Camera1.k1: {k1!r}
-Camera1.k2: {k2!r}
-Camera1.k3: {k3!r}
-Camera1.k4: {k4!r}
+{dist_lines}
 Camera.width: {w}
 Camera.height: {h}
 Camera.fps: {fps:g}
@@ -187,19 +193,23 @@ def console_events(log: str | Path) -> dict:
 
 
 def path_ratios(t_gt: np.ndarray, p_gt: np.ndarray, p_est_aligned: np.ndarray, window_ns: float = 15e9,
-                max_step_ns: float = 0.6e9, min_gt_path_m: float = 0.5) -> list[dict]:
+                max_step_ns: float | None = None, min_gt_path_m: float = 0.5) -> list[dict]:
     """Estimated against true path length in consecutive windows of the matched poses (aligned estimate).
 
     A tracker that reports OK while its pose stops following the camera (a scale collapse) keeps ATE coverage
     and tracking rate high; its path in the windows after the failure is a small fraction of the truth. Steps
-    across a gap in the ground truth (longer than max_step_ns) are not counted; windows where the camera moved less
-    than min_gt_path_m are skipped, as the ratio of two short paths is mostly noise.
+    across a gap in the ground truth (longer than max_step_ns; default 2.4 times the median spacing of the ground
+    truth, which is 0.6 s for the harbour's pose every 5 frames and 2.4 s for the archaeological sites' every 20) are
+    not counted; windows where the camera moved less than min_gt_path_m are skipped, as the ratio of two short paths
+    is mostly noise.
     """
     order = np.argsort(t_gt)
     t, g, e = t_gt[order], p_gt[order], p_est_aligned[order]
     out = []
     if len(t) < 2:
         return out
+    if max_step_ns is None:
+        max_step_ns = 2.4 * float(np.median(np.diff(t)))
     step_ok = np.diff(t) <= max_step_ns
     dg = np.linalg.norm(np.diff(g, axis=0), axis=1)
     de = np.linalg.norm(np.diff(e, axis=0), axis=1)
