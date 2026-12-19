@@ -3,7 +3,8 @@
     uv run python scripts/fig_turbid.py runs/2026-12-19-3dturbid-fullref-udap2/per_image.csv paper/figs/turbid_de.pdf
 
 One panel per method; in each, one line per series: CIEDE2000(method) - CIEDE2000(raw) per image, against the image's
-number in its series (the archive's file names: Chlorophyll 1-21, DeepBlue 1-20, Milk 2-20). Below zero the method
+position in its series, 1 for the clearest (the archive's file numbers are Chlorophyll 1-21, DeepBlue 1-20, Milk 2-20,
+so Milk's position is its file number minus 1; the paper's text counts by position). Below zero the method
 is closer to the reference than the raw image. Values come only from per_image.csv (uie-bench fullref).
 """
 
@@ -48,7 +49,7 @@ def main(argv: list[str]) -> int:
                          for r in rows if r["method"] == m and r["scene"] == scene)
             if not pts:
                 raise SystemExit(f"no rows for {m} on {scene}")
-            ax.plot([p[0] for p in pts], [p[1] for p in pts], lw=1.2, ms=2.5, **st)
+            ax.plot(range(1, len(pts) + 1), [p[1] for p in pts], lw=1.2, ms=2.5, **st)
         ax.set_title(title, fontsize=8, color=INK, loc="left", pad=2)
         ax.grid(color=GRID, lw=0.5)
         ax.tick_params(labelsize=7, colors=INK2, length=2)

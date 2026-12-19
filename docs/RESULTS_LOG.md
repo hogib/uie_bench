@@ -110,7 +110,7 @@ rerun; eeye, MobileIE@256 and FUnIE-GAN@256 from 2026-12-18, which ran with the 
 | HE | 121.5 | 0 % (bare: −7 %) | 54 °C | 69 °C | 84 °C |
 | CLAHE | 66.4 | 0 % | 58 °C | 73 °C | – |
 | grey-world | 354 | 0 % | 51 °C | 59 °C | – |
-| grey-world + CLAHE | 56.4 | 0 % | 57 °C | 63 °C | – |
+| grey-world + CLAHE | 56.4 | 0 % | 56 °C | 63 °C | – |
 | eeye | 358 | 0 % | 59 °C | – | – |
 | MobileIE@256 | 13.2 | 0 % | 55 °C | – | – |
 | FUnIE-GAN@256 | 2.9 | 0 % | 59 °C | – | – |
@@ -369,3 +369,43 @@ runs/2026-12-19-vo-test-harbour --prefix h07`, with the sequence's reference and
 - So enhancement keeps the tracker running through a stretch where raw stops, but what it tracks there is often
   wrong: the trajectory after it loses most of its scale. The path-ratio windows of `score.json` are counted from the
   start of the saved map (40 s here), so `start_s` 60 is 100 s on the sequence's clock.
+
+## 2026-12-17 — Warping error on 15 Brackish clips (logged 2026-12-19)
+
+This run is the source of the paper's Table III. It was not logged when it ran; the number check of 2026-12-19
+found the gap. Logged now from the run's own files; no number was recomputed by other code.
+
+**Run:** laptop, `uie-bench warp`, `runs/2026-12-17-warp-brackish-15clips/` (`warp.csv`, `per_pair.csv`,
+`run.json`), 19:45–20:04 UTC. Fifteen Brackish clips, three from each of the five categories evenly spaced in name
+order, first 60 frames at 1280×720; flow OpenCV DIS and a forward-backward occlusion mask, both from the raw frames
+and used for every method.
+
+**Code:** `run.json` records `b8c13b5` with a dirty tree (`cli.py`, `methods.py` changed; `quality.py` and its
+test not yet tracked). That work was committed as `78b3d5e` at 19:53 UTC, eight minutes after the run started. No
+file of the methods, the frame loading or the warping error changed between `78b3d5e` and `freeze`, so the methods
+are the frozen ones, provided the run's tree matched `78b3d5e`. That last step is not verified; a rerun at `freeze`
+would settle it.
+
+**Results** (ratio to the raw clip's warping error, median and range over the 15 clips; the mask kept a median
+96.9 % of the pixels):
+
+| method | median | range | against |
+|---|---|---|---|
+| raw resized to 256 and back | 0.53 | 0.45–0.77 | raw |
+| grey-world | 0.89 | 0.81–0.92 | raw |
+| HE | 2.72 | 2.18–3.87 | raw |
+| electric-eye correction | 3.44 | 2.51–4.87 | raw |
+| without its filter | 3.58 | 2.75–4.83 | raw |
+| grey-world + CLAHE | 3.54 | 2.53–4.03 | raw |
+| CLAHE | 3.89 | 2.75–4.42 | raw |
+| MobileIE@256 | 1.51 | 0.97–2.76 | raw resized to 256 |
+| FUnIE-GAN@256 | 3.11 | 1.94–4.08 | raw resized to 256 |
+| MobileIE | 1.59 | 1.01–2.31 | raw |
+| FUnIE-GAN | 6.95 | 4.62–9.85 | raw |
+
+The filter over time lowered the electric-eye correction's error by a median 3.7 % against the same correction
+without it, on 11 of the 15 clips. Table III of the paper gives the networks at 256 against raw (0.81 and 1.70); the
+text gives them against raw resized the same way (1.5 and 3.1).
+
+**Design note:** `docs/STUDY_DESIGN.md` planned Brackish as a supporting row, with AQUALOC as the main video set for
+stability. The paper's stability results use Brackish only; AQUALOC is used for visual odometry.
