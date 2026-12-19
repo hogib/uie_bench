@@ -326,9 +326,27 @@ and range over the runs that did not fail silently (n in brackets).
 - **05:** every enhancement roughly triples the median error, 0.045 m raw against 0.125–0.131 m. Raw closed a loop in
   9 of 10 runs, HE in 6, the electric-eye correction in 4 and CLAHE in 1, but loop closure does not explain the gap.
   Enhanced runs that closed a loop still had 0.115–0.145 m, except one electric-eye run (0.063 m). Raw's two high runs
-  are r4 (0.157 m, its only run without a loop closure) and r3 (0.200 m, with one). Cause not established.
+  are r4 (0.157 m, its only run without a loop closure) and r3 (0.200 m, with one). The cause is a scale
+  break, below.
 - **07:** every run of every method loses track. Raw keeps 44 % of the reference; every enhancement keeps up to 65 %,
   but brings silent failures: HE 5 of 10, the electric-eye correction 2, CLAHE 1, raw none. Coverage differs, so the
   ATEs on 07 cover different stretches and are not comparable across methods.
 - On this site enhancement never improves the error where raw tracks, and where it lengthens the track it adds
   trajectories that go wrong while the tracker reports success.
+
+**Sequence 05 diagnosis** (after scoring; changes no result). `scripts/vo_scale_profile.py --runs
+runs/2026-12-19-vo-test-harbour --prefix h05 --segments 16`, with the sequence's reference and image CSV:
+- **Local tracking is equally good.** Each 11-s segment aligned alone is within 1–4 mm of the reference for every
+  method, except the stretch from 43 to 65 s (9–26 mm for all methods) and HE's last segment (92 mm).
+- **The scale breaks at 43–65 s.** Relative to the scale of the run's second half, raw's first 43 s run at 1.01–1.02;
+  HE, CLAHE and the electric-eye correction run at 1.05–1.09. After 65 s every method's scale is steady. One Sim(3)
+  for the whole run cannot fit both parts, so the enhanced runs' error is 0.19–0.26 m at both ends (the sequence
+  starts and ends 0.36 m apart) against 0.03–0.05 m for raw.
+- **It explains the runs.** Over all 40 runs, the scale of the first quarter relative to the rest correlates with the
+  ATE at r = 0.90. Raw's two high runs (0.157, 0.200 m) are its two with a 6–7 % break; the one good enhanced run,
+  electric-eye r3 (0.063 m), is the only enhanced run with a small one (1.6 %). Loops that were detected did close:
+  the estimated start-to-end distance is 0.30–0.36 m in every run with a loop, as in the reference.
+- **The stretch is poor in texture.** Around 45–55 s the camera is higher above the seabed and the frames are hazy:
+  variance of the Laplacian 29–48 at frames 900–1100 against 133–298 at frames 300 and 1500. Tracked features are
+  fewest there for every method (median 267–308 against 300–388 elsewhere), and the enhanced runs track no fewer than
+  raw overall. Why enhancement shifts the scale more across this stretch is not established.
