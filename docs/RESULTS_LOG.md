@@ -131,3 +131,65 @@ change short-run latency; it only matters for sustained load.
 
 Figure script: `scripts/fig_sustained.py` (frame rate relative to the first 30 s and SoC temperature, per method,
 one line per condition).
+
+## 2026-12-19 — Full-reference scoring: pipeline check on UIEB (development data)
+
+**Purpose:** check `uie-bench fullref` end to end before the freeze, on every frozen method, so 3D TURBID can be
+scored mechanically. Not a result for the paper: UIEB is development data, its references were chosen among
+enhanced outputs, and MobileIE was trained on it.
+
+**Run:** `runs/2026-12-19-uieb-fullref` (laptop, `nice 19`, 4 threads, 63 min; code of 4b095bd, run from the
+uncommitted tree just before that commit). 890 pairs from `~/data/uieb/{raw,reference}-890` (`runs/2026-12-19-uieb-pairs.csv`),
+all the same size, none excluded; 8,900 scores, none missing or infinite.
+
+| Method | SSIM (luma), median | PSNR (dB) | CIEDE2000 | Beats raw on SSIM / PSNR / CIEDE2000 (of 890) |
+|---|---|---|---|---|
+| raw | 0.873 | 16.72 | 14.34 | — |
+| HE | 0.863 | 15.86 | 15.74 | 418 / 378 / 317 |
+| CLAHE | 0.901 | 17.40 | 13.68 | 575 / 565 / 533 |
+| grey-world | 0.693 | 13.49 | 19.30 | 45 / 145 / 250 |
+| grey-world + CLAHE | 0.883 | 15.89 | 15.51 | 434 / 330 / 384 |
+| eeye (still) | 0.934 | 20.05 | 11.28 | 640 / 663 / 652 |
+| MobileIE@256 | 0.793 | 21.32 | 8.94 | 310 / 735 / 744 |
+| MobileIE | 0.956 | 22.49 | 8.26 | 793 / 781 / 762 |
+| FUnIE-GAN@256 | 0.689 | 16.62 | 16.07 | 5 / 422 / 368 |
+| FUnIE-GAN | 0.843 | 17.02 | 15.73 | 204 / 457 / 375 |
+
+**What it shows about the pipeline:**
+- MobileIE, trained on UIEB, scores best by far, as it should if the model's colour order, value range and resizing
+  are wired correctly; a channel swap would have sunk it.
+- Resizing to 256 and back costs SSIM heavily (MobileIE 0.956 → 0.793, FUnIE-GAN 0.843 → 0.689) while PSNR and
+  colour difference hold: the round trip blurs structure, not colour.
+- The 72 odd-width images: eeye with the one-column padding rule against eeye on the image cropped to even width
+  differ by 0.05–0.18 grey levels on average (max 5) over 8 images, through the image statistics. The rule is
+  sound. Odd-width images gain less over raw for CLAHE too, which never pads, so that is their content.
+
+The scoring code is ready for 3D TURBID.
+
+## 2026-12-19 — VO pipeline check on AQUALOC archaeological dev sequence 06
+
+**Purpose:** check the second VO site end to end (camera settings, image format, enhancement, ORB-SLAM3, scoring)
+before the freeze. Nothing was tuned on it and it is not reported.
+
+**Run:** udap2, `uie_bench_runs/2026-12-19-vo-a06-dev.sh` (bench 7525306 plus the SITE change to `run_matrix.sh`,
+committed afterwards as 451de3a); settings sha256 `22b17fb426f484d5`, runner `79dd6e48bb0f0f2f`. HE, CLAHE, eeye
+enhanced the 3,385 frames in under a minute each; 40 ORB-SLAM3 runs (raw, HE, CLAHE, eeye × 10), 4 at a time,
+12:55–13:27; **40/40 finished, no crash**. Scored on the laptop, `runs/2026-12-19-vo-a06-dev/*/score.json`.
+
+| | Coverage, median [range] | ATE (m), median [range] | Runs that lost track | Runs with path windows off |
+|---|---|---|---|---|
+| raw | 0.99 [0.79–0.99] | 0.13 [0.03–0.97] | 2 | 0 |
+| HE | 0.64 [0.26–0.99] | 0.03 [0.03–0.86] | 9 | 1 (r5, which also lost track) |
+| CLAHE | 0.99 [0.36–0.99] | 0.09 [0.03–4.39] | 2 | 2 (r2 never lost track, 11/12 off, ATE 4.4 m; r4) |
+| eeye | 0.61 [0.28–0.99] | 1.09 [0.03–4.38] | 7 | 6 (r2, r8 never lost track, 10–11/12 off, ATE 4.2–4.4 m; r1, r5, r7, r9) |
+
+**What it shows about the pipeline:**
+- Initialisation, tracking and scoring work with this camera (PinHole settings) and image format; 9–12 path
+  windows per run, so the gap-limit fix (1bc148c) was needed and works. Without it no window would have been
+  scored.
+- The silent-failure check fires here too: runs with full coverage and the tracker never lost, whose path collapses
+  (ratios down to 0.05). No loop closure or map merge fired in any run.
+- Raw ATE spreads from 3 cm to 0.97 m at full coverage with every path window in range: drift that the path check
+  does not flag and ATE does. Short-coverage runs have small ATE: coverage must sit beside ATE, as the protocol says.
+
+No change to the protocol follows from this. The archaeological site is ready for the frozen test runs.

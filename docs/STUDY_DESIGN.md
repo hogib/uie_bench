@@ -32,6 +32,8 @@ Do not claim "first Pi timing" or "first energy measurement".
 
 ## 0. Decisions so far (2026-12-17)
 
+- **Method freeze declared 2026-12-19** (`docs/FREEZE.md`, git tag `freeze`): the held-out sets may now be opened.
+
 - **Hardware:** one Raspberry Pi 4 Model B Rev 1.5, at `testpi4@testpi4` over ssh.
   - 4 GB RAM; arm_freq 1800 MHz; Debian 13 (trixie), 64-bit kernel 6.18.
   - Governor `ondemand`.

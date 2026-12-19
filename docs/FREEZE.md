@@ -1,14 +1,15 @@
 # Method freeze record
 
-**Status: DRAFT, not declared.** Drafted by Claude (Opus 5.5) on 2026-12-19 for the user to check; record this for
-the IEEE AI disclosure. The freeze is declared only by the user. On declaration, fill in the two lines below, commit,
-and tag that commit `freeze`.
+**Status: DECLARED.** Drafted by Claude (Opus 5.5) on 2026-12-19 and declared by the user the same day; record
+this for the IEEE AI disclosure.
 
-- Declared by: —
-- Date and code commit: —
+- Declared by: H. Oğuz Bolat
+- Date and code commit: 2026-12-19, the commit tagged `freeze` (parent 4a5d091). Before declaring, every frozen
+  method ran on development data: UIEB through `uie-bench fullref`, and ORB-SLAM3 on harbour 01, 04 and
+  archaeological 06 (`docs/RESULTS_LOG.md`, 2026-12-18 and 2026-12-19).
 
 **What the freeze means.** From the declared commit on, the methods, their parameters, the models, the VO settings
-and the scoring rules below are fixed. The held-out sets (3D TURBID; AQUALOC harbour 02, 03, 05, 06, 07) may then be
+and the scoring rules below are fixed. The held-out sets (3D TURBID; AQUALOC harbour 02, 03, 05, 06, 07; AQUALOC archaeological 01–05, 07–10) may then be
 downloaded, opened and run, and every rule below is applied to them unchanged. A change after the freeze is made only
 to fix a bug that stops a run from producing output or produces wrong output independently of any result (a crash,
 a wrong file read). It is recorded at the end of this file with its date, its reason and the runs it affects, and
