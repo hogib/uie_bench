@@ -257,3 +257,27 @@ split, no reference), all the same size as their reference, none excluded; 600 s
   output has a colour balance of its own, far from this reference.
 - Resizing to 256 and back narrows each network's spread: MobileIE@256 has the tightest SSIM IQR of all
   (0.820–0.846), lower than full size on the clean end, higher on DeepBlue.
+
+## 2026-12-19 — Pi 4: FUnIE-GAN at 1280×720 with the heatsink and fans; bare-board results out of the paper
+
+**Run** (Pi `~/uie_bench/runs/2026-12-19-funiegan-full-cooled-rep{1,2,3}`, copied to `runs/`; script
+`runs/2026-12-19-funiegan-full-cooled.sh`, log `runs/2026-12-19-funiegan-full-cooled.log`; 17:44–18:10). Same
+arguments as the MobileIE repeats: Brackish timing clip, 1280×720, 4 threads, `--warmup 5 --frames 100`,
+`--cooling heatsink-fan-5v`, cooldown to 50 °C. Pi checkout `4306d58`, as for every earlier timing run.
+
+| repetition | p50 (ms) | p99 (ms) | CPU ms/frame | peak °C |
+|---|---|---|---|---|
+| rep1 | 4931.9 | 5020.6 | 17459 | 56.0 |
+| rep2 | 4784.1 | 4874.0 | 17128 | 57.5 |
+| rep3 | 4912.2 | 4996.4 | 17525 | 57.5 |
+| **median** | **4912.2** | **4996.4** | **17459** | |
+
+`get_throttled` 0x0 before and after every repetition, and 1800 MHz throughout. The only earlier full-size run
+(2026-12-17, bare board, 5234 ms) was throttled to as little as 900 MHz at 85 °C. With the fan the time is 14.3× that
+at 256×256 (343.8 ms) for 14.4× the pixels after padding to 1280×736.
+
+**Paper decision (H. Oğuz Bolat):** the bare board is not a paper condition, so no bare-board result is reported.
+Table I is now the medians of the three cooled repetitions (`2026-12-19-light-cooled-rep{1,2,3}`,
+`-light-cooled-funiegan256-rep{1,2,3}`, `-mobileie-cooled-rep{1,2,3}`, and the runs above). Every one ran at
+1800 MHz with `get_throttled` 0x0. The bare-board latency and sustained runs above stay in this log as development
+records.
