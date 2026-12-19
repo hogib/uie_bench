@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use uie_bench in your research, please cite it as below."
+type: software
+title: "uie_bench: a benchmark of underwater image enhancement on embedded processors, for latency, sustained throughput, quality and visual odometry"
+abstract: >-
+  uie_bench measures what underwater image enhancement costs on the processor of
+  a small vehicle's single-board computer, and what it does for the vehicle. It
+  times classical and learned enhancers on a Raspberry Pi 4 at 1280 by 720 under
+  one protocol: frames held in memory, a warm-up long enough for the clock to
+  rise, the firmware's clock and throttle state read around every timed loop,
+  processor time beside latency, and ten-minute runs with temperature logged. It
+  scores temporal stability by flow warping error, quality against clean
+  references, and the effect of enhancement on monocular ORB-SLAM3 on AQUALOC,
+  with a path-length check that catches trajectories that go wrong while the
+  tracker reports success.
+authors:
+  - given-names: "H. Oğuz"
+    family-names: Bolat
+    affiliation: "Department of Geomatics Engineering, Yıldız Technical University"
+    orcid: "https://orcid.org/0009-0000-8522-7746"
+  - given-names: Hakan
+    family-names: Ersoy
+    affiliation: "Department of Electronics and Communications Engineering, Yıldız Technical University"
+    orcid: "https://orcid.org/0009-0006-0495-6589"
+repository-code: "https://github.com/hogib/uie_bench"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-19"
+keywords:
+  - underwater image enhancement
+  - embedded processor
+  - Raspberry Pi
+  - benchmark
+  - thermal throttling
+  - visual odometry
+  - remotely operated vehicle
