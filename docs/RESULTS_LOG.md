@@ -281,3 +281,54 @@ Table I is now the medians of the three cooled repetitions (`2026-12-19-light-co
 `-light-cooled-funiegan256-rep{1,2,3}`, `-mobileie-cooled-rep{1,2,3}`, and the runs above). Every one ran at
 1800 MHz with `get_throttled` 0x0. The bare-board latency and sustained runs above stay in this log as development
 records.
+
+## 2026-12-19 — VO on AQUALOC harbour, held-out sequences 02, 03, 05, 06, 07 (test)
+
+**Run:** udap2, checkout clean at `freeze` (`07a7c1d`), ORB-SLAM3 `4452a3c` through `vo/orbslam3/mono_folder.cc`,
+KannalaBrandt8 settings. Driver `2026-12-19-vo-test.sh harbour "02 03 05 06 07"`, 15:12–18:35, 4 runs in parallel at
+nice 19. Methods raw, HE, CLAHE and the electric-eye correction, 10 repeats each: 200 runs, every one finished, no
+crash. Results copied to `runs/2026-12-19-vo-test-harbour/` (run folders, without the enhanced images).
+
+**Scoring:** `uie-bench vo-table --score --site harbour --data ~/data/Harbor_sites_sequences` on the laptop at
+`f6f5bbe` (clean; scoring code unchanged since the freeze), output `runs/2026-12-19-vo-test-harbour-table/`:
+200 scored, 0 crash, 0 unscored, 0 missing. `vo_table.json` holds the sha256 of every run's `score.json`. Sim(3)
+Umeyama ATE; a run is a silent failure if any 15-s window's path-length ratio leaves [0.5, 2]. ATE is the median
+and range over the runs that did not fail silently (n in brackets).
+
+| seq | method | silent | lost | loops | coverage med [min–max] | ATE m, median [min–max] (n) |
+|---|---|---|---|---|---|---|
+| 02 | Raw | 0 | 0 | 1 | 1.00 [1.00–1.00] | 0.051 [0.047–0.057] (10) |
+| 02 | HE | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.069 [0.055–0.073] (10) |
+| 02 | CLAHE | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.046 [0.040–0.057] (10) |
+| 02 | Electric-eye | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.049 [0.044–0.060] (10) |
+| 03 | Raw | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.009 [0.008–0.010] (10) |
+| 03 | HE | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.009 [0.007–0.018] (10) |
+| 03 | CLAHE | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.009 [0.008–0.010] (10) |
+| 03 | Electric-eye | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.009 [0.008–0.011] (10) |
+| 05 | Raw | 0 | 0 | 9 | 1.00 [1.00–1.00] | 0.045 [0.041–0.200] (10) |
+| 05 | HE | 0 | 0 | 6 | 1.00 [1.00–1.00] | 0.125 [0.110–0.141] (10) |
+| 05 | CLAHE | 0 | 0 | 1 | 1.00 [1.00–1.00] | 0.131 [0.117–0.140] (10) |
+| 05 | Electric-eye | 0 | 0 | 4 | 1.00 [1.00–1.00] | 0.130 [0.063–0.145] (10) |
+| 06 | Raw | 0 | 0 | 0 | 0.99 [0.99–0.99] | 0.019 [0.014–0.027] (10) |
+| 06 | HE | 1 | 0 | 0 | 0.99 [0.99–0.99] | 0.018 [0.015–0.025] (9) |
+| 06 | CLAHE | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.013 [0.011–0.017] (10) |
+| 06 | Electric-eye | 0 | 0 | 0 | 0.99 [0.99–0.99] | 0.016 [0.015–0.021] (10) |
+| 07 | Raw | 0 | 10 | 0 | 0.44 [0.43–0.44] | 0.010 [0.006–0.049] (10) |
+| 07 | HE | 5 | 10 | 0 | 0.65 [0.46–0.65] | 0.148 [0.045–0.312] (5) |
+| 07 | CLAHE | 1 | 10 | 0 | 0.65 [0.65–0.65] | 0.028 [0.017–0.032] (9) |
+| 07 | Electric-eye | 2 | 10 | 0 | 0.65 [0.46–0.65] | 0.050 [0.027–0.395] (8) |
+
+"lost" counts runs in which ORB-SLAM3 lost track at least once; "loops" counts runs with at least one loop closure.
+
+**Findings:**
+- **02, 03, 06:** no method changes the outcome much. Every run covers the whole reference, and the medians differ by
+  at most 2.3 cm (HE worse on 02: 0.069 m against raw's 0.051 m).
+- **05:** every enhancement roughly triples the median error, 0.045 m raw against 0.125–0.131 m. Raw closed a loop in
+  9 of 10 runs, HE in 6, the electric-eye correction in 4 and CLAHE in 1, but loop closure does not explain the gap.
+  Enhanced runs that closed a loop still had 0.115–0.145 m, except one electric-eye run (0.063 m). Raw's two high runs
+  are r4 (0.157 m, its only run without a loop closure) and r3 (0.200 m, with one). Cause not established.
+- **07:** every run of every method loses track. Raw keeps 44 % of the reference; every enhancement keeps up to 65 %,
+  but brings silent failures: HE 5 of 10, the electric-eye correction 2, CLAHE 1, raw none. Coverage differs, so the
+  ATEs on 07 cover different stretches and are not comparable across methods.
+- On this site enhancement never improves the error where raw tracks, and where it lengthens the track it adds
+  trajectories that go wrong while the tracker reports success.
