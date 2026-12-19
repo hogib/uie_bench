@@ -193,3 +193,67 @@ enhanced the 3,385 frames in under a minute each; 40 ORB-SLAM3 runs (raw, HE, CL
   does not flag and ATE does. Short-coverage runs have small ATE: coverage must sit beside ATE, as the protocol says.
 
 No change to the protocol follows from this. The archaeological site is ready for the frozen test runs.
+
+## 2026-12-19 — 3D TURBID: full-reference quality on held-out stills (test)
+
+**Purpose:** the frozen quality test (docs/FREEZE.md §3). First run of any method on 3D TURBID: the split
+(`splits/3dturbid.json`, e18d93f) was committed before it.
+
+**Run:** udap2, `uie_bench_runs/2026-12-19-3dturbid-fullref`, `uie-bench fullref` at the `freeze` commit 07a7c1d,
+clean tree; 8 threads, 14:15–15:10. Pairs file sha256 `6d6a7c1f5d70696d…`; all 120 input hashes in `run.json` match
+the split. 60 pairs (Chlorophyll front view 21, DeepBlue 20, Milk 19; the Chlorophyll side view is excluded by the
+split, no reference), all the same size as their reference, none excluded; 600 scores. Fetched to
+`runs/2026-12-19-3dturbid-fullref-udap2`.
+- A first attempt on the laptop was stopped at 20 of 60 pairs (18 GB resident at 9.5 megapixels, against the rule
+  that heavy work goes to udap2); kept as `runs/2026-12-19-3dturbid-fullref` with a `STOPPED` file. On the 234 rows
+  both runs scored, 218 agree to all six printed digits; 16, all networks, differ in the last digit (at most 2e-5),
+  which is ONNX Runtime on two CPUs.
+- `--save-images` wrote nothing in either run (bug fixed after the freeze, see docs/FREEZE.md). Scores are unaffected.
+
+**Pooled over the three scenes:**
+
+| Method | SSIM (luma), median [IQR] | PSNR (dB) | CIEDE2000 | Beats raw on SSIM / PSNR / CIEDE2000 (of 60) |
+|---|---|---|---|---|
+| raw | 0.833 [0.755–0.923] | 20.0 [12.6–26.0] | 9.9 [5.0–23.2] | — |
+| HE | 0.695 [0.444–0.762] | 12.5 [10.9–14.2] | 17.6 [14.0–24.7] | 0 / 0 / 0 |
+| CLAHE | 0.834 [0.706–0.885] | 20.4 [13.5–23.2] | 7.9 [6.4–21.8] | 14 / 40 / 42 |
+| grey-world | 0.832 [0.337–0.922] | 19.7 [8.6–25.2] | 10.9 [6.2–31.3] | 11 / 1 / 6 |
+| grey-world + CLAHE | 0.835 [0.419–0.892] | 20.7 [9.4–23.4] | 8.5 [6.2–29.2] | 15 / 21 / 18 |
+| eeye (still) | 0.819 [0.725–0.872] | 19.2 [17.9–20.3] | 9.8 [7.9–11.9] | 12 / 20 / 32 |
+| MobileIE@256 | 0.836 [0.820–0.846] | 19.4 [17.4–22.7] | 9.8 [7.9–14.7] | 26 / 26 / 27 |
+| MobileIE | 0.834 [0.777–0.910] | 19.3 [17.3–21.4] | 10.4 [7.3–15.3] | 28 / 20 / 22 |
+| FUnIE-GAN@256 | 0.823 [0.774–0.845] | 17.6 [14.4–18.8] | 21.5 [20.9–23.8] | 19 / 20 / 0 |
+| FUnIE-GAN | 0.812 [0.768–0.909] | 18.5 [14.1–19.9] | 20.6 [18.3–24.8] | 20 / 20 / 0 |
+
+**Per scene** (medians; beats raw on SSIM/PSNR/ΔE):
+
+| Method | Chlorophyll-front (n=21): SSIM / PSNR / ΔE, beats raw | DeepBlue (n=20): SSIM / PSNR / ΔE, beats raw | Milk (n=19): SSIM / PSNR / ΔE, beats raw |
+|---|---|---|---|
+| raw | 0.903 / 26.7 / 4.7 | 0.743 / 11.7 / 25.0 | 0.874 / 19.7 / 10.2 |
+| HE | 0.752 / 14.4 / 13.9; 0/0/0 | 0.253 / 10.7 / 27.2; 0/0/0 | 0.749 / 12.3 / 18.1; 0/0/0 |
+| CLAHE | 0.862 / 23.8 / 6.0; 2/7/8 | 0.646 / 12.5 / 24.1; 0/20/20 | 0.884 / 20.5 / 8.0; 12/13/14 |
+| grey-world | 0.903 / 26.3 / 4.9; 10/0/6 | 0.271 / 8.2 / 32.5; 0/0/0 | 0.871 / 19.4 / 11.2; 1/1/0 |
+| grey-world + CLAHE | 0.865 / 24.1 / 5.9; 2/7/8 | 0.341 / 8.6 / 31.3; 0/0/0 | 0.895 / 21.0 / 8.8; 13/14/10 |
+| eeye (still) | 0.868 / 20.3 / 7.5; 0/0/1 | 0.674 / 18.2 / 13.3; 2/20/20 | 0.853 / 18.3 / 9.8; 10/0/11 |
+| MobileIE@256 | 0.843 / 23.1 / 7.4; 6/6/6 | 0.802 / 15.6 / 18.1; 20/20/20 | 0.861 / 19.3 / 10.1; 0/0/1 |
+| MobileIE | 0.898 / 21.7 / 6.6; 2/0/2 | 0.724 / 15.5 / 18.6; 13/20/20 | 0.896 / 19.0 / 10.7; 13/0/0 |
+| FUnIE-GAN@256 | 0.839 / 18.9 / 20.8; 0/0/0 | 0.764 / 12.8 / 25.9; 18/20/0 | 0.845 / 17.6 / 21.5; 1/0/0 |
+| FUnIE-GAN | 0.892 / 20.0 / 18.2; 0/0/0 | 0.752 / 12.9 / 26.2; 20/20/0 | 0.857 / 18.3 / 20.8; 0/0/0 |
+
+**What it shows:**
+- The scenes differ in kind. Chlorophyll and Milk start near the reference and degrade steadily along the
+  series (raw PSNR 39 → 21 dB and 36 → 17 dB). DeepBlue has a strong colour cast from its first image
+  (raw PSNR 13 dB, ΔE 22) that changes little. The pooled medians mix the two and barely separate the methods.
+- **Where they help:** on Chlorophyll and Milk, no method beats raw on colour difference before Chlorophyll image 14
+  or Milk image 7; on the mildly degraded images every method costs fidelity. From there CLAHE wins on every later
+  image of both scenes, eeye on every image from Milk a10 but only the last Chlorophyll image, MobileIE@256 from
+  Chlorophyll 16 and on Milk only a11; grey-world + CLAHE wins on Milk 7 to a16 and loses again on the last four.
+- **DeepBlue:** eeye beats raw on PSNR and ΔE in all 20 pairs and has the lowest colour difference of any method
+  (ΔE 13.3 against raw 25.0), but beats raw on SSIM in only 2. MobileIE@256 is the only method that beats raw on
+  all three in all 20. CLAHE improves PSNR and ΔE slightly, never SSIM. Grey-world, alone or before CLAHE, makes the
+  cast worse (ΔE 31–33, SSIM 0.27–0.34).
+- **HE** is worse than raw on every pair and every metric.
+- **FUnIE-GAN** never improves colour difference (ΔE 18–26 in every scene, against raw's 4.7 on Chlorophyll): its
+  output has a colour balance of its own, far from this reference.
+- Resizing to 256 and back narrows each network's spread: MobileIE@256 has the tightest SSIM IQR of all
+  (0.820–0.846), lower than full size on the clean end, higher on DeepBlue.

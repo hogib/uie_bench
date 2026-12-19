@@ -107,3 +107,17 @@ def test_cli_scores_pairs_and_excludes_mismatches(tmp_path):
     with open(out / "summary.csv") as f:
         groups = {(r["method"], r["group"]) for r in csv.DictReader(f)}
     assert ("clahe", "all") in groups and ("clahe", "s2") in groups
+
+
+def test_cli_saves_images_under_ids_with_a_slash(tmp_path):
+    ref = _img(32, 48, 6)
+    deg = cv2.addWeighted(ref, 0.6, np.full_like(ref, (90, 120, 40)), 0.4, 0)
+    cv2.imwrite(str(tmp_path / "r.png"), ref)
+    cv2.imwrite(str(tmp_path / "d.png"), deg)
+    with open(tmp_path / "pairs.csv", "w", newline="") as f:
+        csv.writer(f).writerows([["id", "scene", "degraded", "reference"], ["Scene-a/7", "Scene-a", "d.png", "r.png"]])
+    out = tmp_path / "out"
+    assert cli.main(["fullref", "--pairs", str(tmp_path / "pairs.csv"), "--out", str(out), "--threads", "1",
+                     "--method", "clahe", "--save-images"]) == 0
+    saved = cv2.imread(str(out / "images" / "clahe" / "Scene-a" / "7.png"), cv2.IMREAD_COLOR)
+    assert saved is not None and saved.shape == ref.shape

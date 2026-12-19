@@ -389,9 +389,12 @@ def cmd_fullref(a: argparse.Namespace) -> int:
             rows.append(row)
             w.writerow([p["id"], p["scene"], m, deg.shape[0], deg.shape[1]] + [f"{s[k]:.6g}" for k in keys])
             if a.save_images:
-                d = out / "images" / m
-                d.mkdir(parents=True, exist_ok=True)
-                cv2.imwrite(str(d / f"{p['id']}.png"), enh)
+                # IDs may hold a slash (scene/frame): make the image's own folder, and fail loudly, since
+                # cv2.imwrite returns False instead of raising.
+                dest = out / "images" / m / f"{p['id']}.png"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not cv2.imwrite(str(dest), enh):
+                    raise RuntimeError(f"could not write {dest}")
         if (i + 1) % a.log_every == 0 or i + 1 == len(pairs):
             log(f"{i + 1}/{len(pairs)} pairs in {time.monotonic() - t0:.0f} s")
     f.close()
