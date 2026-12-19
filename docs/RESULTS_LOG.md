@@ -352,3 +352,20 @@ runs/2026-12-19-vo-test-harbour --prefix h05 --segments 16`, with the sequence's
   elsewhere); HE stays at 301–342 throughout. Over the whole sequence the enhanced runs track about 10 % fewer features
   than raw (median 319–334 against 365). Why enhancement shifts the scale more across this stretch is not
   established.
+
+**Sequence 07 diagnosis** (after scoring; changes no result). `scripts/vo_track_events.py --runs
+runs/2026-12-19-vo-test-harbour --prefix h07`, with the sequence's reference and image CSV. Times from the first frame:
+- **37 s:** every run of every method loses track, as a dark structure fills most of the view (frame at 37 s: mean
+  48, half the frame black). ORB-SLAM3 starts a new map at 40 s, and that is the map every run saves.
+- **89 s:** hazy open water with almost no texture (variance of the Laplacian 25 at 88–89.5 s, against 130–640 at
+  45–75 s). Every raw run loses track at 88.7–89.5 s, so its map covers 40–89 s (coverage 0.43–0.44). 26 of 30
+  enhanced runs track through it to the end (HE 7, CLAHE 10, electric-eye 9; coverage 0.65); the other 4 (HE 3,
+  electric-eye 1) lose track at 91–92 s (coverage 0.46).
+- **100–113 s:** in the runs that tracked through, the path ratio of the last window is 0.05–0.66 in all 7 HE runs,
+  0.31–0.54 in 4 of 9 electric-eye runs and 0.33 in 1 of 10 CLAHE runs; the other runs stay at 0.98–1.02. Eight
+  fall below 0.5 and are the silent failures in the table (HE 5, electric-eye 2, CLAHE 1). Four more (HE 0.63 and
+  0.66, electric-eye 0.51 and 0.54) stay just inside the threshold, with ATE 0.27–0.40 m against 0.02–0.05 m for the
+  runs that keep their path.
+- So enhancement keeps the tracker running through a stretch where raw stops, but what it tracks there is often
+  wrong: the trajectory after it loses most of its scale. The path-ratio windows of `score.json` are counted from the
+  start of the saved map (40 s here), so `start_s` 60 is 100 s on the sequence's clock.
