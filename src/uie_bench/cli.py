@@ -447,6 +447,45 @@ def cmd_vo_score(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_vo_table(a: argparse.Namespace) -> int:
+    from . import vo_table
+
+    matrix, out = Path(a.matrix), Path(a.out)
+    if out.exists():
+        print(f"uie-bench: {out} exists; choose a new --out", file=sys.stderr)
+        return 2
+    seqs, meths = a.seqs.split(), a.methods.split()
+    rows = vo_table.collect(matrix, a.site, seqs, meths, a.reps)
+    if a.score:
+        if not a.data:
+            print("uie-bench: --score needs --data (the site's AQUALOC folder)", file=sys.stderr)
+            return 2
+        if vo_table.main_score_missing(matrix, a.site, Path(a.data), rows,
+                                       log=lambda m: print(f"uie-bench: {m}", file=sys.stderr)) < 0:
+            return 1
+        rows = vo_table.collect(matrix, a.site, seqs, meths, a.reps)
+    bad = vo_table.problems(rows)
+    if bad:
+        print("uie-bench: not every expected run is scored or crashed; no table written:\n  " + "\n  ".join(bad),
+              file=sys.stderr)
+        return 1
+    summary = vo_table.summarise(rows, seqs, meths)
+    record = {
+        "made_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "argv": sys.argv,
+        "args": vars(a) | {"func": None},
+        "code": envinfo.code_version(),
+        "matrix_done": (matrix / "DONE").read_text().strip() if (matrix / "DONE").exists() else None,
+        "runs": vo_table.report(rows),
+        "score_sha256": {r["run"]: sha256_file(matrix / r["run"] / "score.json")
+                         for r in rows if r["status"] == "scored"},
+    }
+    vo_table.write(out, rows, summary, a.site, record)
+    print(f"uie-bench: {vo_table.report(rows)}; wrote {out}", file=sys.stderr)
+    print((out / "table.md").read_text())
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="uie-bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -527,6 +566,17 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--csv", required=True, help="the sequence's image CSV (maps frame index to timestamp)")
     v.add_argument("--log", help="the run's console output, for map merges (default: RUN.log, if present)")
     v.set_defaults(func=cmd_vo_score)
+
+    vt = sub.add_parser("vo-table", help="the frozen VO report from a run_matrix.sh output folder")
+    vt.add_argument("--matrix", required=True, help="the run_matrix.sh output folder")
+    vt.add_argument("--site", required=True, choices=["harbour", "archaeo"])
+    vt.add_argument("--seqs", required=True, help='e.g. "02 03 05 06 07"')
+    vt.add_argument("--methods", required=True, help='e.g. "raw he clahe eeye"')
+    vt.add_argument("--reps", type=int, required=True, help="repeats per sequence and method")
+    vt.add_argument("--score", action="store_true", help="first score finished runs that have no score.json")
+    vt.add_argument("--data", help="the site's AQUALOC folder (reference trajectories, image CSVs), for --score")
+    vt.add_argument("--out", required=True, help="a new folder for the tables")
+    vt.set_defaults(func=cmd_vo_table)
     a = ap.parse_args(argv)
     return a.func(a)
 
