@@ -347,6 +347,8 @@ runs/2026-12-19-vo-test-harbour --prefix h05 --segments 16`, with the sequence's
   electric-eye r3 (0.063 m), is the only enhanced run with a small one (1.6 %). Loops that were detected did close:
   the estimated start-to-end distance is 0.30–0.36 m in every run with a loop, as in the reference.
 - **The stretch is poor in texture.** Around 45–55 s the camera is higher above the seabed and the frames are hazy:
-  variance of the Laplacian 29–48 at frames 900–1100 against 133–298 at frames 300 and 1500. Tracked features are
-  fewest there for every method (median 267–308 against 300–388 elsewhere), and the enhanced runs track no fewer than
-  raw overall. Why enhancement shifts the scale more across this stretch is not established.
+  variance of the Laplacian 29–48 at frames 900–1100 against 133–298 at frames 300 and 1500. Tracked features dip
+  there for raw, CLAHE and the electric-eye correction (median 267–281 per eighth of the sequence, against 296–388
+  elsewhere); HE stays at 301–342 throughout. Over the whole sequence the enhanced runs track about 10 % fewer features
+  than raw (median 319–334 against 365). Why enhancement shifts the scale more across this stretch is not
+  established.
