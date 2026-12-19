@@ -20,6 +20,11 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+# A Times-style font to match the paper (pdfLaTeX sets it in Nimbus Roman, which matplotlib cannot load as CFF
+# OpenType; STIX ships with matplotlib). Fonts are embedded as TrueType/Type 42, not Type
+# 3, which IEEE PDF eXpress can reject.
+matplotlib.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral"],
+                            "mathtext.fontset": "stix", "pdf.fonttype": 42, "ps.fonttype": 42})
 import matplotlib.pyplot as plt
 import numpy as np
 
