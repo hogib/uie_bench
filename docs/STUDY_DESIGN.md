@@ -39,7 +39,8 @@ Do not claim "first Pi timing" or "first energy measurement".
   - **Cooling (2026-12-18):** bare board until 21:20, then a generic heatsink with two fans fitted (no model given); fan on pin 4 (5 V) since
     ~22:37, miswired before that (`docs/RESULTS_LOG.md`).
     Bare-board latency runs (2026-12-17) stay valid as the bare condition; the bare board reaches the soft limit
-    after 265 s of HE (`docs/RESULTS_LOG.md`). The paper's two conditions remain cooled and sealed box.
+    after 265 s of HE (`docs/RESULTS_LOG.md`). The paper's conditions are bare and cooled. **No sealed-box condition** (user decision 2026-12-19: no box
+    available; a conference paper): the paper names it as a limitation.
   - 3.5 GB of disk free.
   - 4 user sessions were open at the time of checking; check whether others use the board during runs.
 - **No Pi 5 yet.** Pi 5 rows are deferred unless the vehicle's Pi 5 is available.

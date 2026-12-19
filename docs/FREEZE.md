@@ -106,7 +106,7 @@ same scoring, and reported as added after the freeze.
 
 ## 4. Not affected by the freeze
 
-Timing on the Pi (latency, sustained runs, a sealed-box condition if one is built) uses no held-out data and may go
+Timing on the Pi (latency, sustained runs; no sealed-box condition, user decision 2026-12-19) uses no held-out data and may go
 on; any new timing run uses the frozen methods. The stability results on Brackish are development data and are
 reported as such.
 
