@@ -24,8 +24,8 @@ authors:
     orcid: "https://orcid.org/0009-0006-0495-6589"
 repository-code: "https://github.com/hogib/uie_bench"
 license: MIT
-version: "0.1.0"
-date-released: "2026-12-19"
+version: "0.2.0"
+date-released: "2026-12-20"
 doi: 10.5281/zenodo.25414309
 identifiers:
   - type: doi

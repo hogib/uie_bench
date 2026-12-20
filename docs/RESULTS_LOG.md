@@ -384,7 +384,7 @@ and used for every method.
 test not yet tracked). That work was committed as `78b3d5e` at 19:53 UTC, eight minutes after the run started. No
 file of the methods, the frame loading or the warping error changed between `78b3d5e` and `freeze`, so the methods
 are the frozen ones, provided the run's tree matched `78b3d5e`. That last step is not verified; a rerun at `freeze`
-would settle it.
+would settle it. **Settled 2026-12-20:** the rerun at `freeze` reproduces it (entry of that date).
 
 **Results** (ratio to the raw clip's warping error, median and range over the 15 clips; the mask kept a median
 96.9 % of the pixels):
@@ -463,8 +463,9 @@ copied to `runs/2026-12-19-vo-test-archaeo/`.
 | 10 | CLAHE | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.323 [0.299–0.376] (10) |
 | 10 | Electric-eye | 9 / 1 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.326 [0.282–0.352] (9) |
 
-**Sequences 04 and 09 are dropped from the comparison** (docs/FREEZE.md, change 2). Every run of every method on
-them is a silent failure, and the cause is the reference. `scripts/vo_reference_check.py --site archaeo`:
+**Sequences 04 and 09 are dropped from the comparison** (docs/FREEZE.md, change 2). Every finished run of every method
+on them is a silent failure (two HE runs on 09 crashed), each in a window where the reference alone holds the ratio
+below 0.5. `scripts/vo_reference_check.py --site archaeo`:
 
 | seq | poses | path / 5-pose moving average | worst 15-s window | spikes | verdict |
 |---|---|---|---|---|---|
@@ -487,8 +488,10 @@ results stand.
   on either side.
 - **04:** the reference steps alternate between about 0.13 m and 0.4–0.8 m while the estimates move smoothly, so a
   run that tracks well scores about 0.45. The window at 375 s is below 0.5 in 9 of 10 runs of HE, CLAHE and the
-  electric-eye correction, and 8 of raw's. Some runs also collapse for real (ratios near 0 over long stretches in
-  several raw, HE and CLAHE runs), but the reference does not allow the two to be separated.
+  electric-eye correction, and 8 of raw's. Some runs also collapse for real: windows below 0.1, which the reference's
+  jitter (worst window 2.31) cannot cause, in all 10 raw runs, 4 HE (r2, r7, r8, r9), 3 CLAHE (r1, r6, r10) and 1
+  electric-eye (r9). Every run is flagged anyway, so 04's error cannot be scored. (Corrected 2026-12-20 after the
+  number audit; the first version said the two could not be separated.)
 
 **Findings on the seven remaining sequences:**
 - **03, 05, 07, 08:** every method covers most of the reference (0.82 for all on 03; at least 0.93 on the others),
@@ -498,9 +501,11 @@ results stand.
   (0.195 m, one silent failure). HE is the worst on 07 (0.301 m, 3 silent failures, one crash) and 08 (0.138 m
   against 0.043 m).
 - **10:** every raw run fails silently in the first window. Its estimated path over the first 15 s is 2.6–3.0 times
-  the reference's; the scale starts about 5 times too large and settles at 16–18 s (r1, r3, r6, r9 checked),
-  after which raw follows the reference. CLAHE and electric-eye runs have the right scale from the first second (first-window ratio 0.93–0.96)
-  and none fails. Every HE run loses track (coverage 0.66), 2 fail silently. CLAHE and the electric-eye correction
+  the reference's; per 5-s block after Sim(3) alignment the scale starts at 3.7–4.3, crosses 1 at about 15–20 s, falls to about
+  0.5 at 25–40 s (r4, r5 and r6 have a second off window at 30 s, 0.48–0.50) and steadies near 0.9 only after
+  about 45 s. (Corrected 2026-12-20 after the number audit; the first version said it settled at 16–18 s.) CLAHE
+  and electric-eye runs have the right scale from the first second (first-window ratio 0.93–0.96) and none fails
+  silently; one electric-eye run crashed. Every HE run loses track (coverage 0.66), 2 fail silently. CLAHE and the electric-eye correction
   reach 0.323 and 0.326 m over the whole sequence.
 - **01, 02:** most runs lose track and coverage differs between methods (01: raw 0.63, HE 0.47, CLAHE 1.00,
   electric-eye 0.53; 02: 0.36–0.46), so the errors are not comparable. Silent failures: 01 raw 3, HE 5, CLAHE 1,
@@ -510,3 +515,30 @@ results stand.
 - Against the harbour: there raw never failed silently and enhancement never reduced the error. Here raw fails most
   often, and CLAHE and the electric-eye correction reduce the error on one sequence (05) and avoid raw's failed start
   on another (10). HE is the least reliable enhancement at both sites. No method is best at both.
+
+## 2026-12-20 — 3D TURBID rerun with the image-output fix (FREEZE change 1)
+
+**Run:** udap2, `uie-bench fullref` at `2436ca9` (clean; since `freeze`, `src/` changed only in `cli.py`, the
+`--save-images` fix and the `vo-table` command, and the new `vo_table.py`), the same arguments as the first run (8
+threads, all nine methods, `--save-images`), nice 19, 10:21–11:17 UTC. Output
+`uie_bench_runs/2026-12-20-3dturbid-fullref-rerun`, copied to `runs/2026-12-20-3dturbid-fullref-rerun`.
+
+**Check:** the pairs file has the same sha256 as the first run's, and `software` and `native` in `run.json` are
+identical. All 600 rows of `per_image.csv` (SSIM, PSNR, CIEDE2000, image size) are identical to the first run's
+(`runs/2026-12-19-3dturbid-fullref-udap2`) to every printed digit, the networks included. 600 enhanced images were
+written (`images/<method>/<scene>/<n>.png`). Change 1 is closed: the fix restores the image output and changes no
+score.
+
+## 2026-12-20 — Warping error rerun at `freeze` (verifies the 2026-12-17 run)
+
+**Run:** udap2, a separate worktree at `freeze` (`07a7c1d`, clean; the ONNX models copied in, byte-identical to the
+laptop's), `uie-bench warp` with the original arguments (the same 15 clips, 60 frames, 2 threads, 12 methods), nice
+19, 14:25–14:41 local time. The clips were copied from the laptop; their sha256 match the original run's `inputs`.
+Output `uie_bench_runs/2026-12-20-warp-brackish-15clips-freeze`, copied without frames to
+`runs/2026-12-20-warp-brackish-15clips-freeze`.
+
+**Check against `runs/2026-12-17-warp-brackish-15clips`:** 180 rows each, the same clips and methods. 155 rows are
+identical in every column. The other 25 are all network rows (MobileIE@256 10, FUnIE-GAN@256 8, MobileIE 6, FUnIE-GAN
+1), with E_warp at most 1.2e-5 apart in relative terms and ratios at most 1e-4 apart: ONNX Runtime on another CPU, as
+for 3D TURBID. Every raw, classical and electric-eye row is identical, as are the flow masks. The per-method medians
+of the ratio to raw are identical to two decimals, so Table III stands. The 2026-12-17 run used the frozen methods.
