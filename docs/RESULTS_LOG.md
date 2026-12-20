@@ -409,3 +409,104 @@ text gives them against raw resized the same way (1.5 and 3.1).
 
 **Design note:** `docs/STUDY_DESIGN.md` planned Brackish as a supporting row, with AQUALOC as the main video set for
 stability. The paper's stability results use Brackish only; AQUALOC is used for visual odometry.
+
+## 2026-12-20 — VO on AQUALOC archaeological site, held-out sequences 01–05, 07–10 (test)
+
+**Run:** udap2, checkout clean at `freeze` (`07a7c1d`), ORB-SLAM3 `4452a3c` through `vo/orbslam3/mono_folder.cc`,
+`vo/settings/aqualoc_archaeo_mono.yaml`. Driver `2026-12-19-vo-test.sh archaeo "01 02 03 04 05 07 08 09 10"`,
+started 18:39 on 2026-12-19 (enhanced frames written by 19:43), done 09:59 on 2026-12-20 (udap2 local time), 4 runs
+in parallel at nice 19. Methods raw, HE, CLAHE and the electric-eye correction, 10 repeats each: 360 runs, 5 crashed
+(HE on 05 r10, 07 r5, 09 r3 and r10; electric-eye on 10 r8). Every crash is the same ORB-SLAM3 abort mid-sequence,
+a NaN rotation (`Sophus ... SO3::exp failed! omega: -nan`). Crashes count as failed and are not repeated. Results
+copied to `runs/2026-12-19-vo-test-archaeo/`.
+
+**Scoring:** `uie-bench vo-table --score --site archaeo --data ~/data/Archaeological_site_sequences` on the laptop at
+`b699027` (clean; `vo.py` unchanged since the freeze), output `runs/2026-12-19-vo-test-archaeo-table/`: 355 scored,
+5 crash, 0 unscored, 0 missing. Measures as for the harbour test.
+
+| seq | method | finished / crashed | silent | lost | loops | coverage med [min–max] | ATE m, median [min–max] (n) |
+|---|---|---|---|---|---|---|---|
+| 01 | Raw | 10 / 0 | 3 | 9 | 1 | 0.63 [0.43–1.00] | 0.024 [0.010–0.028] (7) |
+| 01 | HE | 10 / 0 | 5 | 10 | 0 | 0.47 [0.42–0.53] | 0.013 [0.011–0.015] (5) |
+| 01 | CLAHE | 10 / 0 | 1 | 3 | 0 | 1.00 [0.52–1.00] | 0.151 [0.025–0.452] (9) |
+| 01 | Electric-eye | 10 / 0 | 5 | 8 | 0 | 0.53 [0.44–1.00] | 0.219 [0.013–0.531] (5) |
+| 02 | Raw | 10 / 0 | 6 | 10 | 0 | 0.36 [0.31–0.60] | 0.011 [0.010–0.021] (4) |
+| 02 | HE | 10 / 0 | 1 | 10 | 0 | 0.38 [0.36–0.39] | 0.059 [0.047–0.068] (9) |
+| 02 | CLAHE | 10 / 0 | 0 | 10 | 0 | 0.38 [0.37–0.51] | 0.028 [0.015–0.049] (10) |
+| 02 | Electric-eye | 10 / 0 | 0 | 10 | 0 | 0.46 [0.37–0.46] | 0.036 [0.026–0.146] (10) |
+| 03 | Raw | 10 / 0 | 0 | 10 | 0 | 0.82 [0.82–0.82] | 0.083 [0.071–0.091] (10) |
+| 03 | HE | 10 / 0 | 0 | 10 | 0 | 0.82 [0.30–0.83] | 0.079 [0.026–0.097] (10) |
+| 03 | CLAHE | 10 / 0 | 0 | 10 | 0 | 0.82 [0.82–0.82] | 0.086 [0.073–0.093] (10) |
+| 03 | Electric-eye | 10 / 0 | 0 | 10 | 2 | 0.82 [0.82–0.82] | 0.083 [0.017–0.095] (10) |
+| 04 | Raw | 10 / 0 | 10 | 10 | 0 | 0.83 [0.25–0.98] | -- (0) |
+| 04 | HE | 10 / 0 | 10 | 10 | 0 | 0.83 [0.45–0.99] | -- (0) |
+| 04 | CLAHE | 10 / 0 | 10 | 10 | 0 | 0.90 [0.26–0.90] | -- (0) |
+| 04 | Electric-eye | 10 / 0 | 10 | 10 | 0 | 0.90 [0.47–0.90] | -- (0) |
+| 05 | Raw | 10 / 0 | 0 | 1 | 0 | 1.00 [0.27–1.00] | 0.078 [0.046–0.119] (10) |
+| 05 | HE | 9 / 1 | 1 | 1 | 0 | 1.00 [0.60–1.00] | 0.051 [0.043–0.217] (8) |
+| 05 | CLAHE | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.028 [0.024–0.033] (10) |
+| 05 | Electric-eye | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.039 [0.038–0.043] (10) |
+| 07 | Raw | 10 / 0 | 0 | 0 | 10 | 1.00 [1.00–1.00] | 0.153 [0.082–0.211] (10) |
+| 07 | HE | 9 / 1 | 3 | 9 | 0 | 0.93 [0.92–0.99] | 0.301 [0.237–0.431] (6) |
+| 07 | CLAHE | 10 / 0 | 0 | 0 | 10 | 1.00 [1.00–1.00] | 0.142 [0.117–0.186] (10) |
+| 07 | Electric-eye | 10 / 0 | 1 | 1 | 9 | 0.99 [0.99–0.99] | 0.195 [0.139–0.241] (9) |
+| 08 | Raw | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.043 [0.041–0.047] (10) |
+| 08 | HE | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.138 [0.106–0.170] (10) |
+| 08 | CLAHE | 10 / 0 | 0 | 0 | 0 | 0.99 [0.99–0.99] | 0.047 [0.043–0.058] (10) |
+| 08 | Electric-eye | 10 / 0 | 0 | 0 | 0 | 0.98 [0.98–0.98] | 0.049 [0.044–0.054] (10) |
+| 09 | Raw | 10 / 0 | 10 | 1 | 0 | 1.00 [0.78–1.00] | -- (0) |
+| 09 | HE | 8 / 2 | 8 | 8 | 0 | 0.72 [0.68–0.79] | -- (0) |
+| 09 | CLAHE | 10 / 0 | 10 | 0 | 0 | 1.00 [1.00–1.00] | -- (0) |
+| 09 | Electric-eye | 10 / 0 | 10 | 0 | 0 | 1.00 [1.00–1.00] | -- (0) |
+| 10 | Raw | 10 / 0 | 10 | 0 | 0 | 1.00 [1.00–1.00] | -- (0) |
+| 10 | HE | 10 / 0 | 2 | 10 | 0 | 0.66 [0.63–0.71] | 0.154 [0.117–0.209] (8) |
+| 10 | CLAHE | 10 / 0 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.323 [0.299–0.376] (10) |
+| 10 | Electric-eye | 9 / 1 | 0 | 0 | 0 | 1.00 [1.00–1.00] | 0.326 [0.282–0.352] (9) |
+
+**Sequences 04 and 09 are dropped from the comparison** (docs/FREEZE.md, change 2). Every run of every method on
+them is a silent failure, and the cause is the reference. `scripts/vo_reference_check.py --site archaeo`:
+
+| seq | poses | path / 5-pose moving average | worst 15-s window | spikes | verdict |
+|---|---|---|---|---|---|
+| 01 | 875 | 1.05 | 1.39 | none | ok |
+| 02 | 445 | 1.02 | 1.14 | none | ok |
+| 03 | 311 | 0.99 | 1.27 | none | ok |
+| 04 | 552 | 1.44 | 2.31 | 61 s, 0.82 m | fail |
+| 05 | 183 | 1.05 | 1.28 | none | ok |
+| 07 | 528 | 1.01 | 1.36 | none | ok |
+| 08 | 377 | 1.00 | 1.41 | none | ok |
+| 09 | 316 | 1.08 | 3.20 | 136 s and 147 s, 2.26 m | fail |
+| 10 | 693 | 1.01 | 1.20 | none | ok |
+
+The five held-out harbour references all pass (1.01–1.03, worst window 1.07 at most, no spike), so the harbour
+results stand.
+- **09:** each spike is one reference pose 2.3 m off the track, with its neighbours in line. It adds about 5 m of
+  false path to the window at 135 s, and every run's ratio there is 0.32–0.34 (38 of 38 runs that reached it). The
+  window at 120 s holds two smaller zigzags (0.36-m steps between 0.18-m ones at 131 and 133 s); there 26 of the 38
+  runs fall just below 0.5 (0.491–0.499) and the rest reach 0.547. The estimates follow the reference step for step
+  on either side.
+- **04:** the reference steps alternate between about 0.13 m and 0.4–0.8 m while the estimates move smoothly, so a
+  run that tracks well scores about 0.45. The window at 375 s is below 0.5 in 9 of 10 runs of HE, CLAHE and the
+  electric-eye correction, and 8 of raw's. Some runs also collapse for real (ratios near 0 over long stretches in
+  several raw, HE and CLAHE runs), but the reference does not allow the two to be separated.
+
+**Findings on the seven remaining sequences:**
+- **03, 05, 07, 08:** every method covers most of the reference (0.82 for all on 03; at least 0.93 on the others),
+  so the errors compare. On 03 and 08, raw, CLAHE and the electric-eye correction are within 0.7 cm. On 05, CLAHE
+  and the electric-eye correction cut raw's error from 0.078 m to 0.028 and 0.039 m, with ranges that do not
+  overlap raw's. On 07, CLAHE matches raw (0.142 against 0.153 m) and the electric-eye correction is 4 cm worse
+  (0.195 m, one silent failure). HE is the worst on 07 (0.301 m, 3 silent failures, one crash) and 08 (0.138 m
+  against 0.043 m).
+- **10:** every raw run fails silently in the first window. Its estimated path over the first 15 s is 2.6–3.0 times
+  the reference's; the scale starts about 5 times too large and settles at 16–18 s (r1, r3, r6, r9 checked),
+  after which raw follows the reference. CLAHE and electric-eye runs have the right scale from the first second (first-window ratio 0.93–0.96)
+  and none fails. Every HE run loses track (coverage 0.66), 2 fail silently. CLAHE and the electric-eye correction
+  reach 0.323 and 0.326 m over the whole sequence.
+- **01, 02:** most runs lose track and coverage differs between methods (01: raw 0.63, HE 0.47, CLAHE 1.00,
+  electric-eye 0.53; 02: 0.36–0.46), so the errors are not comparable. Silent failures: 01 raw 3, HE 5, CLAHE 1,
+  electric-eye 5; 02 raw 6, HE 1, none for the others.
+- **Totals over the seven (70 runs per method):** silent failures raw 19 (10 of them on 10), HE 12, electric-eye 6,
+  CLAHE 1; crashes HE 2, electric-eye 1.
+- Against the harbour: there raw never failed silently and enhancement never reduced the error. Here raw fails most
+  often, and CLAHE and the electric-eye correction reduce the error on one sequence (05) and avoid raw's failed start
+  on another (10). HE is the least reliable enhancement at both sites. No method is best at both.
